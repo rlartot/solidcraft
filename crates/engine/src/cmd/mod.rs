@@ -248,6 +248,7 @@ mod plastic;
 mod print_face;
 mod remove_history;
 mod render;
+pub mod revision_visual;
 pub(crate) use render::PreparedCapture;
 pub(crate) use render::prepare_capture_with_metadata;
 pub(crate) use render::read_render_request;
@@ -723,6 +724,7 @@ fn gather_command_specs() -> Vec<&'static CommandSpec> {
     v.extend(hole_callout::COMMANDS.iter());
     v.extend(compare::COMMANDS.iter());
     v.extend(compare_picture::COMMANDS.iter());
+    v.extend(revision_visual::COMMANDS.iter());
     v.extend(silhouette::COMMANDS.iter());
     v.extend(materials::COMMANDS.iter());
     v.extend(material_properties::COMMANDS.iter());

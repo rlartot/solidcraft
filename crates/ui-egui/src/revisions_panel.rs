@@ -6,7 +6,11 @@
 //! model at that save. Keeping one is off until Preferences turns it on. The default then is
 //! the newest 16 revisions, within 128 MB.
 
+use std::collections::HashMap;
+use std::sync::Arc;
+
 use serde_json::{Value, json};
+use solidcraft_engine::cmd::revision_visual::{self, Which};
 use solidcraft_engine::doc::document_history::{DocumentHistory, RevisionHistoryOptions};
 
 use crate::SolveApp;
@@ -18,7 +22,41 @@ use solidcraft_ui_text as i18n;
 pub struct RevisionsPanel {
     selected: Option<u64>,
     error: Option<String>,
+    /// Each revision's picture, drawn once (PROTOTYPE: on the window thread, one per frame).
+    /// `None`: nothing to draw, or no stored model.
+    pictures: HashMap<u64, Option<Arc<crate::ui_kit::PreviewTextures>>>,
+    /// The selected revision laid over the working model, while Compare is on.
+    compare: Option<Compared>,
 }
+
+/// One revision laid over the working model: its picture, what changed, and the pieces the
+/// viewport lays over the model.
+pub(crate) struct Compared {
+    from: u64,
+    /// The working model it was compared with (its document's address): a later edit compares again.
+    doc: usize,
+    picture: Option<Arc<crate::ui_kit::PreviewTextures>>,
+    added: f64,
+    removed: f64,
+    changes: Vec<(String, &'static str)>,
+    warnings: Vec<String>,
+    error: Option<String>,
+    ghost: Arc<Vec<GhostMesh>>,
+    show_3d: bool,
+}
+
+/// One added (green) or removed (red) piece, drawn see-through over the model.
+pub(crate) struct GhostMesh {
+    key: u64,
+    tris: Arc<crate::gpu::SharedTris>,
+    color: egui::Color32,
+    /// Its sharp edges, drawn in its solid colour: an added piece's faces lie on the model's own.
+    edges: Vec<Vec<solidcore_record::Vec3>>,
+    edge_color: egui::Color32,
+}
+
+const THUMB_SIZE: egui::Vec2 = egui::vec2(112.0, 84.0);
+const COMPARE_SIZE: egui::Vec2 = egui::vec2(360.0, 270.0);
 
 /// One revision row. Snapshots stay in the session's save history; this only keeps what the row
 /// draws.
@@ -46,7 +84,7 @@ enum SnapshotState {
 /// Open the window. A second open leaves the current selection in place.
 pub fn open(app: &mut SolveApp) {
     if app.revisions.is_none() {
-        app.revisions = Some(RevisionsPanel { selected: None, error: None });
+        app.revisions = Some(RevisionsPanel { selected: None, error: None, pictures: HashMap::new(), compare: None });
     }
 }
 
@@ -67,17 +105,41 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         state.selected = None;
     }
 
+    // One missing picture a frame, so the window opens at once and fills in.
+    if let Some(row) = rows.iter().rev().find(|row| row.has_snapshot && !state.pictures.contains_key(&row.revision)) {
+        let picture = revision_visual::revision_picture(&app.session, Which::Revision(row.revision))
+            .ok()
+            .map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_{}", row.revision), crate::home::preview_image(&p))));
+        state.pictures.insert(row.revision, picture);
+        ctx.request_repaint();
+    }
+    let doc = Arc::as_ptr(&app.session.doc) as usize;
+    if let Some(compare) = &state.compare
+        && compare.doc != doc
+        && app.session.revision_view.is_none()
+    {
+        let (from, show_3d) = (compare.from, compare.show_3d);
+        state.compare = Some(compared(app, ctx, from, show_3d));
+    }
+
     let mut action: Option<&'static str> = None;
+    let mut compare_clicked = false;
     let title = app.tr("ui.revisions.title");
     // One and a half cards, the kit window default. Another command closes this window, so it
     // is not on screen beside a command dialog.
-    let closed = crate::ui_kit::Window::new(egui::Id::unique("sc_revisions"), "restore", title).cards(1.5).show_body(ctx, |ui| {
+    let closed = crate::ui_kit::Window::new(egui::Id::unique("sc_revisions"), "restore", title).cards(2.0).show_body(ctx, |ui| {
         draw_header(ui, save_count, format_version, &rows, readonly, limits);
         ui.add_space(4.0);
         if rows.is_empty() {
             ui.label(i18n::tr("ui.revisions.empty"));
         } else {
-            draw_rows(ui, &mut state, &rows, limits.max_versions);
+            egui::ScrollArea::vertical().max_height(420.0).auto_shrink([false, true]).show(ui, |ui| {
+                draw_rows(ui, &mut state, &rows, limits.max_versions);
+            });
+        }
+        if let Some(compare) = &mut state.compare {
+            ui.separator();
+            draw_compare(ui, compare);
         }
         if let Some(error) = &state.error {
             ui.add_space(4.0);
@@ -107,10 +169,22 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
                 if readonly.clicked() {
                     action = Some("readonly");
                 }
+                let comparing = state.compare.as_ref().is_some_and(|c| Some(c.from) == state.selected);
+                let label = if comparing { i18n::tr("ui.revisions.compare_off") } else { i18n::tr("ui.revisions.compare") };
+                let compare = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Enabled(can_restore))
+                    .backing_on_hover_text(if can_restore { i18n::tr("ui.revisions.compare_tip") } else { restore_tip });
+                crate::scenario::publish_handle("revisions:compare", compare.rect.center());
+                if compare.clicked() {
+                    compare_clicked = true;
+                }
             });
         });
     });
 
+    if compare_clicked && let Some(revision) = state.selected {
+        let comparing = state.compare.as_ref().is_some_and(|c| c.from == revision);
+        state.compare = (!comparing).then(|| compared(app, ctx, revision, true));
+    }
     if let Some(mode) = action
         && let Some(revision) = state.selected
     {
@@ -170,6 +244,10 @@ fn draw_rows(ui: &mut egui::Ui, state: &mut RevisionsPanel, rows: &[Row], max_ve
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 ui.add_space(6.0);
+                let (thumb, _) = ui.allocate_exact_size(THUMB_SIZE, egui::Sense::hover());
+                let art = state.pictures.get(&row.revision).and_then(|p| p.as_ref()).map(|p| p.art());
+                crate::ui_kit::file_preview(ui, ui.scope_id().with(("revision-thumb", row.revision)), thumb, art, false, if row.has_snapshot { 1.0 } else { 0.4 });
+                ui.add_space(8.0);
                 ui.vertical(|ui| {
                     let label = i18n::format("ui.revisions.row", &[("revision", &revision)]);
                     ui.label(egui::RichText::new(label).strong());
@@ -210,6 +288,123 @@ fn draw_rows(ui: &mut egui::Ui, state: &mut RevisionsPanel, rows: &[Row], max_ve
         }
         ui.add_space(2.0);
     }
+}
+
+/// Lay revision `from` over the working model.
+fn compared(app: &SolveApp, ctx: &egui::Context, from: u64, show_3d: bool) -> Compared {
+    let doc = Arc::as_ptr(&app.session.doc) as usize;
+    let mut out = Compared {
+        from,
+        doc,
+        picture: None,
+        added: 0.0,
+        removed: 0.0,
+        changes: Vec::new(),
+        warnings: Vec::new(),
+        error: None,
+        ghost: Arc::new(Vec::new()),
+        show_3d,
+    };
+    match revision_visual::overlay_of(&app.session, Which::Revision(from), Which::Current) {
+        Ok((overlay, picture)) => {
+            out.picture = picture.map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_compare_{from}"), crate::home::preview_image(&p))));
+            out.added = overlay.bodies.iter().map(|b| b.added_mm3).sum();
+            out.removed = overlay.bodies.iter().map(|b| b.removed_mm3).sum();
+            out.changes = overlay.bodies.iter().filter(|b| b.status != "same").map(|b| (b.name.clone(), b.status)).collect();
+            out.warnings = overlay.warnings;
+            let ghost = overlay
+                .ghost
+                .iter()
+                .map(|(mesh, rgb)| {
+                    let tris = crate::viewport::build_shared_tris(mesh, None);
+                    let alpha = if *rgb == revision_visual::ADDED { 0.55 } else { 0.45 };
+                    let edges = mesh.edges.iter().enumerate().filter(|(i, _)| mesh.shaded_edge_visible(*i)).map(|(_, e)| e.clone()).collect();
+                    let solid = egui::Color32::from_rgb(rgb.0, rgb.1, rgb.2);
+                    GhostMesh { key: Arc::as_ptr(&tris) as usize as u64, tris, color: solid.gamma_multiply(alpha), edges, edge_color: solid }
+                })
+                .filter(|g| !g.tris.indices.is_empty())
+                .collect();
+            out.ghost = Arc::new(ghost);
+        }
+        Err(e) => out.error = Some(e.to_string()),
+    }
+    out
+}
+
+fn draw_compare(ui: &mut egui::Ui, compare: &mut Compared) {
+    let t = Tokens::get();
+    let from = compare.from.to_string();
+    ui.label(egui::RichText::new(i18n::format("ui.revisions.compare_title", &[("revision", &from)])).strong());
+    if let Some(error) = &compare.error {
+        ui.label(egui::RichText::new(error).color(t.error));
+        return;
+    }
+    let (rect, _) = ui.allocate_exact_size(COMPARE_SIZE, egui::Sense::hover());
+    crate::ui_kit::file_preview(ui, ui.scope_id().with(("revision-compare", compare.from)), rect, compare.picture.as_ref().map(|p| p.art()), false, 1.0);
+    let swatch = |ui: &mut egui::Ui, color: egui::Color32, text: String| {
+        ui.horizontal(|ui| {
+            let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+            ui.painter().rect_filled(r, 2u8, color);
+            ui.label(text);
+        });
+    };
+    let [ar, ag, ab] = [revision_visual::ADDED.0, revision_visual::ADDED.1, revision_visual::ADDED.2];
+    let [rr, rg, rb] = [revision_visual::REMOVED.0, revision_visual::REMOVED.1, revision_visual::REMOVED.2];
+    let mm3 = |v: f64| format!("{v:.0}");
+    swatch(ui, egui::Color32::from_rgb(ar, ag, ab), i18n::format("ui.revisions.compare_added", &[("volume", &mm3(compare.added))]));
+    swatch(ui, egui::Color32::from_rgb(rr, rg, rb), i18n::format("ui.revisions.compare_removed", &[("volume", &mm3(compare.removed))]));
+    if compare.changes.is_empty() {
+        ui.label(egui::RichText::new(i18n::tr("ui.revisions.compare_same")).small().color(t.text_dim));
+    }
+    for (name, status) in &compare.changes {
+        let key = match *status {
+            "added" => "ui.revisions.compare_body_added",
+            "removed" => "ui.revisions.compare_body_removed",
+            _ => "ui.revisions.compare_body_changed",
+        };
+        ui.label(egui::RichText::new(i18n::format(key, &[("name", name)])).small());
+    }
+    for warning in &compare.warnings {
+        ui.label(egui::RichText::new(warning).small().color(t.text_dim));
+    }
+    let mut show = compare.show_3d;
+    if ui.checkbox(&mut show, i18n::tr("ui.revisions.compare_3d")).changed() {
+        compare.show_3d = show;
+    }
+}
+
+/// The compared revision's added and removed pieces, laid see-through over the model.
+pub(crate) fn draw_ghost(app: &SolveApp, sc: &mut crate::gpu::GpuScene) {
+    let Some(compare) = app.revisions.as_ref().and_then(|p| p.compare.as_ref()).filter(|c| c.show_3d) else { return };
+    const IDENTITY: [[f32; 4]; 3] = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
+    sc.instanced.reserve(compare.ghost.len());
+    for ghost in compare.ghost.iter() {
+        let col = sc.color(crate::viewport::c4(ghost.color));
+        let mut inst = crate::gpu::InstancedMesh {
+            key: ghost.key,
+            tris: ghost.tris.clone(),
+            instances: Vec::with_capacity(crate::gpu::INSTANCE_SIZE),
+            look: crate::gpu::InstanceLook::Faded,
+            levels: Vec::new(),
+            closed: false,
+            edges: None,
+        };
+        inst.place(IDENTITY, col);
+        sc.instanced.push(inst);
+        let edge = sc.color(crate::viewport::c4(ghost.edge_color));
+        for line in &ghost.edges {
+            for w in line.windows(2) {
+                if let (Some(a), Some(b)) = (w.first(), w.get(1)) {
+                    sc.line(a.to_f32(), b.to_f32(), edge, 2.6, true);
+                }
+            }
+        }
+    }
+}
+
+/// What the scene key needs of the comparison: the pieces shown (0: none).
+pub(crate) fn scene_key(app: &SolveApp) -> usize {
+    app.revisions.as_ref().and_then(|p| p.compare.as_ref()).filter(|c| c.show_3d).map_or(0, |c| Arc::as_ptr(&c.ghost) as usize)
 }
 
 fn restore_revision(app: &mut SolveApp, revision: u64, mode: &str) -> Result<(), String> {

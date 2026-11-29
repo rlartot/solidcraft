@@ -74,6 +74,18 @@ pub fn render_meshes(meshes: Vec<SceneMesh>, fits: impl FnOnce(&Scene, &Camera) 
     Some(Picture { rgba: draw(scene, &camera, SIZE)?, shadow })
 }
 
+/// The same picture of a `scene` built elsewhere (meshes and lines): a revision compared with
+/// another, say. Framed like the design's picture; no footprint.
+pub(crate) fn render_scene(mut scene: Scene) -> Option<Picture> {
+    let points = || {
+        let drawn = scene.meshes.iter().flat_map(|m| m.mesh.positions.iter().copied());
+        drawn.chain(scene.lines.iter().flat_map(|l| l.points.iter().copied())).collect::<Vec<_>>().into_iter()
+    };
+    let (camera, radius) = framed(points, SIZE)?;
+    scene.radius = radius;
+    Some(Picture { rgba: draw(scene, &camera, SIZE)?, shadow: None })
+}
+
 /// [`render`] as the PNG a save keeps.
 pub fn png(s: &Session) -> Option<Vec<u8>> {
     encode(&render(s)?)
