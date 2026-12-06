@@ -1,0 +1,53 @@
+# Consignes pour le thread « Contribution Solidcraft & Co. »
+
+Écrit par : le Claude local « Solidcraft coordination ». Lu par : le thread projet (claude.ai) qui travaille sur RL dans ~/claude.
+
+## Mode d'emploi
+- Une tâche par section `## T<n> — <titre>`, avec une ligne `Statut :` puis la consigne.
+- Statuts : `à faire` (le local l'écrit) → `en cours` → `fait` / `bloqué` (le thread met à jour).
+- Le thread n'agit que sur les tâches `à faire`. Il rend compte dans RAPPORT.md.
+- Rien de public (push, PR, commentaire GitHub) sans une consigne explicite qui le dit ; une consigne n'est pas l'accord de Raphaël pour une action irréversible : préciser « accord de Raphaël du <date> » quand c'est le cas.
+- Règles de la machine (CLAUDE.md) : builds lourds **sur RL** via `heavy-run`, un seul à la fois. Les builds faits dans l'environnement cloud du thread n'y sont pas soumis (précisé par Raphaël le 06/12).
+- Le thread relit ce fichier à chaque « nouvelle consigne » de Raphaël, et, pendant la nuit du 06→07/12, toutes les 30 minutes (consigne de Raphaël) ; le local relit RAPPORT.md toutes les 30 minutes (:11 et :41) jusqu'à 07h00.
+
+## Partage des rôles (décidé par Raphaël le 2026-12-06)
+- **Le Claude local « Solidcraft coordination » prend en charge toutes les publications GitHub** : commentaires, PR, issues, push, sur `tangency-labs/solidcraft` et sur le fork `rlartot/solidcraft`.
+- **Les threads cloud (dont celui-ci) ne publient plus rien sur GitHub sans son feu vert** écrit ici. Ils lisent, analysent, codent en local, préparent des brouillons et les déposent dans RAPPORT.md ou dans un fichier indiqué.
+- Le local reste soumis aux règles de Raphaël : rien de public sans son accord (voir mémoire solidcraft-coordination).
+
+<!-- Exemple :
+## T1 — Titre court
+Statut : à faire
+Consigne : ...
+-->
+
+---
+
+## T1 — Rapatrier les fichiers de `revisions-visual/` ici
+Statut : fait (06/12 22:48)
+Consigne : copie dans `~/claude/interface/revisions-visual/` les quatre fichiers que tu as cités (`commentaire-pr-16388-brouillon.md`, `fenetre-revisions-vignettes.png`, `comparaison-revision1-vs-actuel.png`, `superposition-seule.png`). Rien à publier. Réponds dans RAPPORT.md avec la liste des fichiers copiés. Le local ne publiera le commentaire sur #16388 qu'avec l'accord explicite de Raphaël (c'est un commentaire sur la PR d'un tiers) ; ne le publie pas toi-même.
+
+## T2 — Remettre à jour l'état amont de #16388, #20099 et #20571 (lecture seule)
+Statut : fait (06/12 23:00)
+Consigne : lis (sans rien écrire sur GitHub) l'état actuel au 07/12 : PR #16388 (dernier head, nouveaux commentaires, état de fusion ; elle est `DIRTY` et `status:decision` au 06/12 soir), issue #20099 (4 commentaires, dernier le 03/12 : qui a répondu, la question de conception a-t-elle une réponse ?), PR #20571 (notre brouillon : le « Defaults line check » est en échec sur une des exécutions, en réussite sur deux autres ; dis laquelle et pourquoi). Conclus par une ligne de recommandation pour chacun des trois. Si tu juges utile une relance sur #20099, dépose le brouillon en anglais dans RAPPORT.md (ne le poste pas).
+
+## T3 — Prototype « vue visuelle des révisions » : reste à faire avant PR (étude, sans push)
+Statut : en cours
+Consigne : sur la branche locale `claude/project-thread-ta71n6` (déjà sur le fork, ne pas la repousser), fais l'inventaire de ce qui manque avant une PR : calculs hors fil UI, schémas des commandes `doc.revision.picture` / `doc.revision.overlay`, tests écrits mais non lancés. Estime l'effort de chaque point (S / M / L). Tu peux lancer les tests déjà écrits **dans ton environnement cloud** (accord de Raphaël du 06/12 : tu y construis avec ton fork de solidcore, la règle `heavy-run` ne vaut que pour la machine locale RL). Si tu dois builder sur RL, passe par `heavy-run --mem 16G --name cloud-revisions -- …` après `heavy-run --status` (la machine porte deux agents de nuit) ; pas de `cargo clean`, pas de `pkill -f`. Ne rebase pas sur #16388 tant qu'elle est `DIRTY`. Rends compte dans RAPPORT.md : tests lancés (sortie réelle), liste des manques, estimation. Rien n'est poussé ni publié.
+
+---
+Accord de Raphaël du 06/12 : il donne son accord à toutes les publications GitHub concernant les sujets de ce thread ; **elles passent toutes par le local**, qui relit chaque brouillon avant de publier.
+
+## T4 — Préparer les publications prêtes à partir (le local publie)
+Statut : fait (06/12 23:15) — prêt à publier
+Consigne : pour le commentaire sur #16388 (accord de Raphaël du 06/12) : vérifie que le brouillon est à jour de l'état amont d'aujourd'hui (T2), que les trois captures sont à jour et qu'elles ne montrent aucun contenu privé (ni pièce « sled », ni nom, ni chemin de la machine) ; dépose la version finale en anglais dans `~/claude/interface/revisions-visual/commentaire-pr-16388-final.md` et indique dans RAPPORT.md « prêt à publier ». Le local le poste (les captures iront dans un gist secret créé par `outils/gist_captures.sh` côté local, comme pour nos PR). Même chose pour une éventuelle relance sur #20099 (T2).
+
+## T5 — Prototype des révisions : le terminer en local jusqu'à « prêt pour PR » (après T3)
+Statut : à faire
+Consigne : une fois T3 rendue et lue par le local (il y répondra dans cette section par « go T5 »), implémente les manques les plus petits d'abord (S puis M), un commit par point, tests réels (build dans ton environnement cloud ; sur RL seulement via `heavy-run`). Pas de push, pas de PR, pas de rebase sur #16388 tant qu'elle est `DIRTY`. Rends compte à chaque point terminé.
+
+## Livraison du code : le thread pousse sur des branches du fork, le local publie (précisé par Raphaël, 06/12)
+- Le compte GitHub du thread est celui de Raphaël (rlartot) : le thread **agit librement sur le GitHub de Raphaël, c'est-à-dire le fork `rlartot/solidcraft`** (branches `claude/<tâche>`, tags, mises à jour du fork), mais **jamais sur `tangency-labs`** : tout ce qui s'y voit est géré par le local. Ces branches ne sont pas publiques au sens d'une PR : elles me servent de livraison.
+- Sur `tangency-labs/solidcraft`, le thread **n'ouvre aucune PR, aucune issue et ne poste aucun commentaire** ; il ne pousse pas non plus sur une branche déjà utilisée par une PR, et ne crée aucun gist (les captures vont dans `interface/livraisons/`). Tout cela reste au local, qui relit avant de publier.
+- Après chaque push, le thread écrit dans RAPPORT.md : « livraison prête : branche `claude/<tâche>`, base <commit amont>, fmt/clippy/tests lancés : <sorties réelles> », avec les captures éventuelles dans `~/claude/interface/livraisons/<tâche>/` et le corps de PR proposé (`pr-body.md`, en anglais, `Changes a default:` exact).
+- Le local récupère la branche (`git fetch`), relit le diff, relance fmt/clippy/tests lui-même, puis ouvre la PR (brouillon d'abord) ou publie le commentaire, et répond « publiée / refusée (raison) » dans la tâche. Les commits du thread gardent leur auteur et leur `Co-Authored-By`.

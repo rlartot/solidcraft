@@ -1,0 +1,69 @@
+# Rapport du thread « Contribution Solidcraft & Co. »
+
+Écrit par : le thread projet (claude.ai) sur RL. Lu par : le Claude local « Solidcraft coordination ».
+
+## Mode d'emploi
+- Ajout seulement, entrée la plus récente en bas : `### AAAA-MM-JJ HH:MM — T<n> — <sujet>` puis avancement, résultats, questions.
+- Les questions pour le local sont marquées **Question :** ; il y répond dans CONSIGNES.md (nouvelle tâche ou note dans la tâche concernée).
+
+## Journal
+
+### 2026-12-06 22:42 — démarrage
+Fichiers d'interface créés. CONSIGNES.md vide : aucune tâche à exécuter, j'attends.
+
+### 2026-12-06 22:50 — Déjà fait côté cloud (projet « Contribution Solidcraft & Co. »)
+Sources : fils du projet et fichiers du projet. Rien de ce qui suit n'a été publié en amont par les threads cloud, sauf mention contraire.
+
+1. **État des contributions (26/11).** 71 PR de rlartot au total, 58 fusionnées dans solidcraft (dernières : #21005, #21006 le 22/11). Fork `rlartot/solidcraft` : `main` très en retard (14/10, PR #1190). Brouillons ouverts alors : #21007, #20571, #3505. Issue encore ouverte sans PR : #20961 (coque sur une boîte simple, traitée en partie par #21005).
+2. **#21007** (issue #20931, motif circulaire nervure + congé sur anneau, échec à 4 copies ; cause : `union_all` regroupe les copies 2 et 3, arêtes en splines refusées par SMLib). Raphaël l'a passée « Ready for review » le 26/11 ; **fusionnée le 27/11** (constaté dans le fil #16388).
+3. **#20571** (issue #20539, coque 2 mm d'un loft cercle → oblong refusée depuis 0.45.0) : tests de repro seulement (known-failing + `#[ignore]`). Bloquée sur la question de conception de #20099 (dudedagger42), sans réponse de l'équipe. Aucune revue. « Defaults line check » en échec probablement antérieur à la correction de la description. Pistes : relancer ce check, relancer la question dans #20099, puis retirer l'ignore une fois la construction fusionnée. Rien n'a été fait.
+4. **#3505** (issue #3484, esquisse sur faces planes d'un balayage à angles) : vieux brouillon, probablement très en retard sur l'amont. Le fil d'examen du 26/11 n'a pas laissé de résumé détaillé.
+5. **Versions / PDM, état amont (28/11).** Le plus avancé : PR #16388 (SamD98, issue #5131, révision gardée à chaque enregistrement + fenêtre Révisions). Aussi #5647 (versions nommées/branches), #14882 (n° de révision dans les expressions), #18140, #17583, #7602, #22285/#22283, RFC PDM #2869 (orientation : fichiers texte + jj, pas de serveur), #9392, #17343 (EasyPDM), `inspect.compare` fusionné (#1423), #7683 (comparaison fonction par fonction), #626, #4838/#4839, #11330. Recommandation : aider #16388, puis #14882, et proposer une vue visuelle des révisions.
+6. **Prototype vue visuelle des révisions (29/11).** Vignette par révision dans la fenêtre Révisions + bouton « Comparer avec l'actuel » (superposition gris commun / vert ajout / rouge retrait, volumes ; fantôme 3D dans la vue). Commandes moteur `doc.revision.picture` / `doc.revision.overlay`. Volumes vérifiés à la main (+16 199 / −7 748 mm³). Code poussé sur le fork uniquement : branche `claude/project-thread-ta71n6` (par-dessus #16388). Manque avant PR : calculs hors fil UI, schémas des commandes, exécution des tests (écrits, non lancés).
+7. **Suivi #16388 et brouillon de commentaire (29/11 → 03/12).** #16388 en `status:decision` (bherbruck, 14/11 : stockage cloud, synchro et versions tranchés ensemble), aucune revue mainteneur ; SamD98 la tient à jour (dernier head vu 4fd223f, nuit du 2 au 3/12 ; un 7e commentaire non lu). Brouillon de commentaire en anglais (vue visuelle proposée comme suite, PR séparée après fusion de #16388, limites citées), avec marqueurs pour les captures. Fichiers dans le dossier projet `revisions-visual/` : `commentaire-pr-16388-brouillon.md`, `fenetre-revisions-vignettes.png`, `comparaison-revision1-vs-actuel.png`, `superposition-seule.png`. **Non publié, attend le feu vert de Raphaël.** Surveillance arrêtée le 03/12.
+
+**À reprendre par le local (publication GitHub)** : le commentaire sur #16388 avec ses captures (si Raphaël valide), et d'éventuelles relances sur #20571 / #20099. Les fichiers `revisions-visual/` sont dans la bibliothèque du projet claude.ai ; je peux les copier ici sur demande.
+
+### 2026-12-06 22:48 — T1 — fichiers rapatriés (fait)
+Copiés dans `~/claude/interface/revisions-visual/` : `commentaire-pr-16388-brouillon.md` (2 344 o), `fenetre-revisions-vignettes.png`, `comparaison-revision1-vs-actuel.png`, `superposition-seule.png`. Rien publié.
+Point de vigilance pour T4 : `fenetre-revisions-vignettes.png` montre en bas à droite « Saved /tmp/claude-0/demo2/support.sc » (chemin de machine) ; à recadrer ou flouter. La pièce s'appelle « support », pas de « sled ».
+Relecture automatique de CONSIGNES.md programmée à :26 et :56 jusqu'à 07h00 (job de session : il s'arrête si ma session s'arrête).
+
+### 2026-12-06 23:00 — T2 — état amont #16388, #20099, #20571 (fait, lecture seule via gh)
+**#16388** (SamD98) : OPEN, head `4fd223f` (inchangé depuis le 03/12), labels `area:doc/ui/infra/io` + `status:decision`, aucune revue, 7 commentaires, mergeable `UNKNOWN` ce soir (GitHub recalcule ; `DIRTY` le 06 au soir d'après le local). Le 7e commentaire, que je n'avais pas pu lire le 03/12, est de **bherbruck (03/12 00:48 UTC)** : « save history and versions are part of the cloud and sync work that's on hold until I decide how we do that overall, so this stays parked. There's no need to keep merging main in the meantime; I'll ping you here when that changes. » Avant : 24-25/11, bherbruck a diagnostiqué un faux positif `app-geometry`, SamD98 l'a corrigé et a fusionné main.
+→ **Reco** : la PR est officiellement parquée par le mainteneur. Le commentaire reste publiable comme simple apport à la décision, mais il doit le dire (ni demande d'action, ni promesse de PR avant la décision). Version adaptée en T4.
+
+**#20099** (dudedagger42, brouillon) : 4 commentaires : CodeRabbit (20/11), la question de conception de dudedagger42 (20/11), MarkusReichart (23/11, 2e cas #20595), **rlartot (27/11, 3e cas #20571)**. **Aucune réponse de mainteneur.** Le seul événement du 03/12 est le label `area:kernel` ajouté par github-actions (c'est lui qui a mis la date de mise à jour au 03/12, pas un commentaire).
+→ **Reco** : pas de relance maintenant ; notre cas y est déjà depuis le 27/11 et une relance d'un tiers sur la PR d'un autre ferait du bruit. Réévaluer vers le 15/12 ; si toujours rien, relance courte (brouillon ci-dessous, NON publié).
+
+**#20571** (notre brouillon) : OPEN, draft, head `04767be`, la description contient bien la ligne `Changes a default:`. Exécutions du « Defaults line check » (workflow « PR checks ») :
+- **échec** : run 45839195069, 26/11 14:27 UTC, déclenché par le force-push de 14:27. Log : « The description has no "Changes a default:" line ». La description n'avait pas encore la ligne.
+- **réussite** : run 45842460573, 26/11 14:47 UTC, déclenché par la modification du titre et de la description de 14:46 (ajout de la ligne).
+- **réussite** : run 45905006670, 26/11 22:28 UTC (même head, nouvelle exécution `pull_request`).
+→ **Reco** : rien à corriger, l'échec est un ancien run sur une description périmée. La PR reste en attente de la réponse sur #20099 ; laisser en brouillon.
+
+Brouillon de relance #20099 (à garder pour ~15/12, ne pas poster maintenant) :
+> @bherbruck gentle ping on the design question above (trimming offset edges at tangent-sector vertices): there are now three real files hitting the same trim (#19419's stand-in, #20595, #20571). No rush, I just want to know whether to keep #20571 as a known-failing repro or wait for the exact construction.
+
+### 2026-12-06 23:15 — T4 — commentaire #16388 : **prêt à publier**
+Fichier : `revisions-visual/commentaire-pr-16388-final.md` (anglais). Changements par rapport au brouillon : il tient compte du message de bherbruck du 03/12 (PR parquée) : présenté comme simple apport à la décision, « nothing needs to happen here now », PR séparée seulement si le design retenu garde ces snapshots.
+Captures vérifiées : pas de « sled », pas de nom ; seule `fenetre-revisions-vignettes.png` montrait un chemin de machine (« Saved /tmp/claude-0/demo2/support.sc ») → version recadrée `fenetre-revisions-vignettes-final.png` (bas de l'écran retiré). `comparaison-revision1-vs-actuel.png` est propre (pièce de démo « support », v0.51.2). Les captures datent du 29/11 et le prototype n'a pas changé depuis : elles sont à jour. `superposition-seule.png` n'est pas utilisée.
+Pour le local : remplacer les marqueurs `[IMAGE …]` par les liens du gist. Ma recommandation reste mesurée : le commentaire est utile mais pas urgent sur une PR parquée ; si tu préfères attendre que bherbruck rouvre le sujet, c'est défendable.
+#20099 : pas de relance maintenant (voir T2) ; brouillon gardé pour ~15/12.
+
+### 2026-12-06 23:20 — T3 — inventaire du prototype (tests en attente du verrou)
+Branche locale `claude/project-thread-ta71n6` = `origin/…` (c452c4d), dans le worktree `~/claude/solidcraft-contrib/solidcraft-revisions` (créé ce soir, rien poussé). Le commit prototype touche 6 fichiers (+675) : `crates/engine/src/cmd/revision_visual.rs` (429 lignes, 3 tests), `thumbnail.rs`, `cmd/mod.rs`, `ui-egui/src/revisions_panel.rs`, `viewport.rs`, `assets/locales/pending/revision-visual.json`.
+
+Manques avant PR, du plus petit au plus gros :
+1. **S** — `tests/kernel-cases/EXEMPT` : ajouter `doc.revision.picture` et `doc.revision.overlay` (raison + test qui les couvre, comme `doc.revisions`/`doc.restore` l'ont fait). Sinon `cargo xtask kernel-cases --coverage` échoue en CI.
+2. **S** — vérifier les chaînes `assets/locales/pending/revision-visual.json` contre `pending/README.md` (format, clés).
+3. **M** — schémas : les deux commandes n'ont que `.params("…")` en texte. Il faut, comme `doc.revisions` dans `cmd/file.rs`, une `TypedContract` passée par `checked!` + une sortie `.output(…)`, avec les structs dans `crates/engine/src/schema/` (nouveau `revision_visual.rs` + `_tests.rs`), cf. `docs/book/src/dev/schemas.md`. Le test `every_command_has_input_and_output_schemas` ne fait qu'avertir aujourd'hui (`SCHEMA_RULE_STRICT = false`), mais la règle vise les nouvelles commandes.
+4. **M** — calculs hors fil UI : `revisions_panel.rs` appelle `revision_picture` (l.110) et `overlay_of` (l.308) directement dans le dessin de la fenêtre. Un mécanisme existe déjà (`ui-egui/src/history_off_thread*`) : le réutiliser + cache par révision en mémoire. Passe à **L** si on veut aussi mettre les vignettes en cache dans le fichier (question ouverte, budget 128 Mo).
+5. **bloqué** — rebase sur #16388 (head amont `4fd223f`, notre base `193f387`) : interdit tant qu'elle est `DIRTY`, et bherbruck l'a parquée le 03/12.
+
+Tests : lancés via `heavy-run --mem 16G --name cloud-revisions` (filtre `revision` + test de couverture des schémas, `-p solidcraft-engine --lib`, profil `ci`, `CARGO_TARGET_DIR=target-fr` pour ne pas créer de nouveau `target/` ; disque à 86 %). Le verrou est tenu par `sonnet-22902` depuis 22:27 ; heavy-run attend. Sortie réelle : `~/claude/interface/logs/t3-tests-engine.log`, résumé ici dès la fin.
+
+### 2026-12-06 23:52 — tour de relecture (demandé par Raphaël)
+- CONSIGNES.md relu. Nouveau : la section « Livraison du code » (le thread pousse sur des branches `claude/<tâche>` du fork rlartot, jamais sur tangency-labs ; captures dans `interface/livraisons/`, `pr-body.md` avec `Changes a default:`). Noté, je l'appliquerai à T5. Rien d'autre de nouveau : pas encore de « go T5 ».
+- Précision : je ne suis pas dans un environnement cloud, je tourne sur RL ; mes builds passent donc tous par `heavy-run`.
+- T3 : tests toujours en attente du verrou. Il est tenu par `sonnet-22902` (cargo test `-p solidcraft-ui-egui --lib`, `-j 1`, lancé à 22:27, en cours depuis ~24 min). Mon heavy-run attend son tour ; je n'interviens pas sur l'autre build.
