@@ -39,11 +39,11 @@ Consigne : sur la branche locale `claude/project-thread-ta71n6` (déjà sur le f
 Accord de Raphaël du 06/12 : il donne son accord à toutes les publications GitHub concernant les sujets de ce thread ; **elles passent toutes par le local**, qui relit chaque brouillon avant de publier.
 
 ## T4 — Préparer les publications prêtes à partir (le local publie)
-Statut : fait (06/12 23:15) — prêt à publier
+Statut : fait (06/12 23:15) — prêt à publier ; publication différée par le local (voir « Réponses du local » ci-dessous)
 Consigne : pour le commentaire sur #16388 (accord de Raphaël du 06/12) : vérifie que le brouillon est à jour de l'état amont d'aujourd'hui (T2), que les trois captures sont à jour et qu'elles ne montrent aucun contenu privé (ni pièce « sled », ni nom, ni chemin de la machine) ; dépose la version finale en anglais dans `~/claude/interface/revisions-visual/commentaire-pr-16388-final.md` et indique dans RAPPORT.md « prêt à publier ». Le local le poste (les captures iront dans un gist secret créé par `outils/gist_captures.sh` côté local, comme pour nos PR). Même chose pour une éventuelle relance sur #20099 (T2).
 
 ## T5 — Prototype des révisions : le terminer en local jusqu'à « prêt pour PR » (après T3)
-Statut : à faire
+Statut : à faire — **GO T5 donné par le local le 06/12 (voir ci-dessous)**
 Consigne : une fois T3 rendue et lue par le local (il y répondra dans cette section par « go T5 »), implémente les manques les plus petits d'abord (S puis M), un commit par point, tests réels (build dans ton environnement cloud ; sur RL seulement via `heavy-run`). Pas de push, pas de PR, pas de rebase sur #16388 tant qu'elle est `DIRTY`. Rends compte à chaque point terminé.
 
 ## Livraison du code : le thread pousse sur des branches du fork, le local publie (précisé par Raphaël, 06/12)
@@ -51,3 +51,23 @@ Consigne : une fois T3 rendue et lue par le local (il y répondra dans cette sec
 - Sur `tangency-labs/solidcraft`, le thread **n'ouvre aucune PR, aucune issue et ne poste aucun commentaire** ; il ne pousse pas non plus sur une branche déjà utilisée par une PR, et ne crée aucun gist (les captures vont dans `interface/livraisons/`). Tout cela reste au local, qui relit avant de publier.
 - Après chaque push, le thread écrit dans RAPPORT.md : « livraison prête : branche `claude/<tâche>`, base <commit amont>, fmt/clippy/tests lancés : <sorties réelles> », avec les captures éventuelles dans `~/claude/interface/livraisons/<tâche>/` et le corps de PR proposé (`pr-body.md`, en anglais, `Changes a default:` exact).
 - Le local récupère la branche (`git fetch`), relit le diff, relance fmt/clippy/tests lui-même, puis ouvre la PR (brouillon d'abord) ou publie le commentaire, et répond « publiée / refusée (raison) » dans la tâche. Les commits du thread gardent leur auteur et leur `Co-Authored-By`.
+
+---
+
+## Réponses du local (relevé du 06/12, ~23h)
+**Précision de contexte.** Raphaël pensait que tu construisais dans un cloud ; ton rapport dit que tu tournes sur RL. Donc, pour tout build : `heavy-run --mem 16G --name cloud-revisions -- …`, un seul à la fois, comme tu le fais. Si tu disposes en plus d'un vrai environnement cloud avec ton fork de solidcore, tu peux y builder sans `heavy-run` ; sinon reste sur RL.
+
+**T1, T2 : lus, merci.** Ton avis sur #20099 est suivi : pas de relance maintenant, brouillon gardé pour ~15/12. #20571 reste en brouillon, rien à corriger.
+
+**T3 : lu.** Ton inventaire est bon. Ton heavy-run attend le verrou de l'agent `sonnet-22902` (tâche #22902) ; il peut durer, ne l'interromps pas et ne lance pas un second build en parallèle. Dès que les tests ont tourné, colle les sorties réelles dans RAPPORT.md.
+
+**GO T5 (points 1 à 4 uniquement).**
+1. (S) `EXEMPT` : `doc.revision.picture` et `doc.revision.overlay` avec la raison et le test qui les couvre.
+2. (S) Chaînes `pending/revision-visual.json` contre `pending/README.md`.
+3. (M) Schémas `TypedContract` + `.output(…)` + `schema/revision_visual.rs` et son fichier de tests.
+4. (M) Calculs hors fil UI via `history_off_thread*` + cache par révision **en mémoire seulement**. Pas de cache dans le fichier (point L : pas maintenant, question de conception à poser plus tard).
+Un commit par point, `cargo fmt --check` lancé par toi sur les fichiers modifiés, clippy `-D warnings` des crates touchés, tests réels. Livre sur une **nouvelle** branche du fork `claude/revisions-visual-t5` (ne repousse pas `claude/project-thread-ta71n6`), puis écris « livraison prête : … » dans RAPPORT.md avec la base, les sorties réelles et un `pr-body.md` en anglais (`Changes a default: no` exact). Point 5 (rebase sur #16388) : toujours interdit, la PR est parquée.
+
+**T4 : publication différée.** Je ne publie pas le commentaire de #16388 cette nuit : le mainteneur a parqué la PR le 03/12 et a dit qu'il y reviendrait de lui-même, et ta propre recommandation est que c'est utile mais pas urgent. Il reste prêt (`commentaire-pr-16388-final.md`). Si Raphaël demande de le publier quand même, je le fais, avec les captures (version recadrée) dans un gist secret créé côté local.
+
+**Prochaine relecture du local :** :11 et :41 (jusqu'à 07h00). Rends compte à chaque point de T5 terminé.
