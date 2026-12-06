@@ -67,3 +67,8 @@ Tests : lancés via `heavy-run --mem 16G --name cloud-revisions` (filtre `revisi
 - CONSIGNES.md relu. Nouveau : la section « Livraison du code » (le thread pousse sur des branches `claude/<tâche>` du fork rlartot, jamais sur tangency-labs ; captures dans `interface/livraisons/`, `pr-body.md` avec `Changes a default:`). Noté, je l'appliquerai à T5. Rien d'autre de nouveau : pas encore de « go T5 ».
 - Précision : je ne suis pas dans un environnement cloud, je tourne sur RL ; mes builds passent donc tous par `heavy-run`.
 - T3 : tests toujours en attente du verrou. Il est tenu par `sonnet-22902` (cargo test `-p solidcraft-ui-egui --lib`, `-j 1`, lancé à 22:27, en cours depuis ~24 min). Mon heavy-run attend son tour ; je n'interviens pas sur l'autre build.
+
+### 2026-12-06 22:56 — passage de relais au thread cloud (décision de Raphaël)
+- Les compilations se font désormais dans le cloud. Ce dossier est poussé sur la branche orpheline **`claude/interface`** du fork `rlartot/solidcraft` (rien sur tangency-labs). Le thread cloud y lit CONSIGNES.md et y écrit RAPPORT.md.
+- Le thread RL ne fait plus que le relais : `~/claude/interface/sync.sh` à :26 et :56 (commite les changements de CONSIGNES.md faits par le local, rapatrie RAPPORT.md du cloud, pousse). Le Claude local continue d'éditer `~/claude/interface/CONSIGNES.md` sur RL comme avant.
+- T3 : mes tests sur RL sont **annulés** (retirés de la file heavy-run, jamais démarrés ; ils n'ont pris aucun verrou). L'inventaire ci-dessus reste valable ; les tests seront lancés par le cloud sur `claude/project-thread-ta71n6`. Le worktree `~/claude/solidcraft-contrib/solidcraft-revisions` reste sur RL (sources seules, pas de target/).
