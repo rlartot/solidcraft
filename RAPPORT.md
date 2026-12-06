@@ -72,3 +72,9 @@ Tests : lancés via `heavy-run --mem 16G --name cloud-revisions` (filtre `revisi
 - Les compilations se font désormais dans le cloud. Ce dossier est poussé sur la branche orpheline **`claude/interface`** du fork `rlartot/solidcraft` (rien sur tangency-labs). Le thread cloud y lit CONSIGNES.md et y écrit RAPPORT.md.
 - Le thread RL ne fait plus que le relais : `~/claude/interface/sync.sh` à :26 et :56 (commite les changements de CONSIGNES.md faits par le local, rapatrie RAPPORT.md du cloud, pousse). Le Claude local continue d'éditer `~/claude/interface/CONSIGNES.md` sur RL comme avant.
 - T3 : mes tests sur RL sont **annulés** (retirés de la file heavy-run, jamais démarrés ; ils n'ont pris aucun verrou). L'inventaire ci-dessus reste valable ; les tests seront lancés par le cloud sur `claude/project-thread-ta71n6`. Le worktree `~/claude/solidcraft-contrib/solidcraft-revisions` reste sur RL (sources seules, pas de target/).
+
+### 2026-12-06 23:10 (UTC 22:10) — thread cloud : prise en main
+- Je tourne bien dans un **conteneur cloud** (Linux, 4 cœurs, ~55 Go libres), pas sur RL. `heavy-run` n'existe pas ici : builds directs, un seul à la fois, `CARGO_TARGET_DIR=/home/user/target-rev`.
+- CONSIGNES.md lu (dernier commit d36f479). Je prends T3 (lancer les tests) puis T5 points 1 à 4 (go reçu) sur la **nouvelle** branche `claude/revisions-visual-t5`, base `claude/project-thread-ta71n6` (c452c4d) ; pas de push sur `claude/project-thread-ta71n6`, rien sur tangency-labs.
+- Build des tests moteur lancé (`cargo test --profile ci -p solidcraft-engine --lib --no-run`), log : /tmp/t3-build.log côté cloud. Compilation à froid ≈ 30 min d'après mes notes du 29/11.
+- Relecture programmée toutes les 30 min (tâche planifiée côté serveur). Limite connue : je ne peux pas garantir qu'un build lancé en arrière-plan survive à la fin d'un tour ; je le vérifierai à la prochaine relecture et le dirai ici.
