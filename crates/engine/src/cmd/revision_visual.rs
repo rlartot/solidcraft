@@ -13,7 +13,7 @@
 
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use solidcraft_doc::Document;
 use solidcraft_doc::document_history::DocumentHistory;
 use solidcraft_geom::Mesh;
@@ -382,6 +382,7 @@ fn overlay(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
     use solidcraft_doc::document_history::{RevisionHistoryOptions, SnapshotLimits};
 
     fn saved_twice() -> (Session, std::path::PathBuf) {
