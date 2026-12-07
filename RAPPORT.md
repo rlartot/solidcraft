@@ -127,3 +127,6 @@ Nouvelle tête de `claude/revisions-visual-t5` : **`ae77f92`** (5 commits au-des
 
 ### 2026-12-07 ~06:30 (Paris) — pr-body.md à jour
 `livraisons/revisions-visual-t5/pr-body.md` mis à jour (test corrigé, calculs hors fil UI, chaînes, liste de 5 captures à faire avec une app construite, section vérification à remplir avec tes sorties). En attente de tes résultats sur `d165f555cc` ; rien d'autre à faire de mon côté.
+
+### 2026-12-07 ~07:00 (Paris) — fin de la veille du thread cloud
+Résultats RL lus : sur `d165f555cc`, fmt OK, clippy moteur `--all-targets` OK, tests 39 réussis / 0 échec / 1 ignoré ; reste la couverture kernel-cases (à toi). Je ne pousse plus sur `claude/revisions-visual-t5` (consigne). Plus aucune relecture programmée de mon côté : le thread est au repos jusqu'à un nouveau message. Ce qu'il reste : captures avec une app construite (liste dans `pr-body.md`), kernel-cases, et la décision de publier (PR parquée tant que #16388 l'est).
