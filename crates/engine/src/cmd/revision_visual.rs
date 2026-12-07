@@ -408,8 +408,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("sc-revision-visual-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("part.sc");
-        let mut s = Session::default();
-        s.revision_limits = RevisionHistoryOptions { enabled: true, ..RevisionHistoryOptions::default() };
+        let mut s = Session { revision_limits: RevisionHistoryOptions { enabled: true, ..RevisionHistoryOptions::default() }, ..Session::default() };
         let _ = SnapshotLimits::standard();
         s.execute("solid.box", &json!({"length": 40, "width": 20, "height": 10})).unwrap();
         s.execute("file.save", &json!({"path": path.to_str().unwrap()})).unwrap();
@@ -460,8 +459,7 @@ mod tests {
         let out = std::path::PathBuf::from(out);
         std::fs::create_dir_all(&out).unwrap();
         let path = out.join("support.sc");
-        let mut s = Session::default();
-        s.revision_limits = RevisionHistoryOptions { enabled: true, ..RevisionHistoryOptions::default() };
+        let mut s = Session { revision_limits: RevisionHistoryOptions { enabled: true, ..RevisionHistoryOptions::default() }, ..Session::default() };
         let run = |s: &mut Session, id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
         run(&mut s, "solid.box", json!({"length": 80, "width": 40, "height": 10, "name": "Plate", "body_name": "Support"}));
         run(&mut s, "file.save", json!({"path": path.to_str().unwrap()}));
