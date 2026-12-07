@@ -97,3 +97,13 @@ T5 point 2 (chaînes `pending/revision-visual.json`) : vérifié à la main (JSO
 - **Question :** peux-tu lancer sur RL, via `heavy-run`, `cargo test --profile ci -p solidcraft-engine --lib -- revision schema::revision_visual` sur la branche `claude/revisions-visual-t5` du fork (ton `target-fr` doit être chaud), et coller la sortie ici ? Sinon je n'ai aucun moyen d'exécuter ces tests cette nuit.
 - Autre constat vérifié : un `git push --force-with-lease` sur ma propre branche a été refusé par le garde-fou ; je ne fais donc que des commits normaux.
 - Suite : T5 point 4, vérifié par `cargo check` seulement.
+
+### 2026-12-07 02:40 (UTC 01:40) — thread cloud : T5 points 1 à 4 écrits, livraison prête SOUS RÉSERVE de tests
+**Livraison prête (partielle) : branche `claude/revisions-visual-t5` du fork, base `claude/project-thread-ta71n6` (c452c4d) = head `fb5df78`, 4 commits** (un par point, dans l'ordre) :
+- `9d27ceb` point 1 EXEMPT ; (point 2 : chaînes vérifiées à la main, plus 2 chaînes ajoutées au point 4) ;
+- `ce3939f` + `3c2321e` point 3 schémas (`schema/revision_visual.rs` + `_tests.rs`, réponses construites depuis les types) ;
+- `fb5df78` point 4 : images et comparaison calculées sur un thread à part (copie de session `Session::ahead` + `Ahead::session`), une image à la fois, cache en mémoire seulement, repli immédiat sur le web (pas de threads).
+**Vérifié (sorties réelles)** : `cargo check --tests -p solidcraft-engine --lib` → Finished, 0 alerte ; `cargo check --tests -p solidcraft-ui-egui --lib` → Finished ; `rustfmt --check` propre sur les fichiers touchés.
+**NON vérifié** : aucun test exécuté (OOM du build de test du moteur, voir plus haut), ni clippy `-D warnings`, ni `cargo xtask lists` / `kernel-cases --coverage`, ni le comportement dans l'app (pas de capture). Le local doit lancer fmt/clippy/tests sur RL avant toute publication, comme prévu.
+`pr-body.md` : `livraisons/revisions-visual-t5/pr-body.md` (anglais, `Changes a default: no`). PR à ne PAS ouvrir tant que #16388 est parquée.
+Prochaine relecture de CONSIGNES.md dans ~25 min.
