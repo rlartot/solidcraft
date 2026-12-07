@@ -114,3 +114,9 @@ Mon agent de vérification a été coupé par la limite d'usage, mais son script
 - **Tests `-- revision schema::revision_visual` : compilation en cours** ; je note le verdict dès la fin.
 - **Couverture kernel-cases : pas encore lancée** (derrière les tests).
 Bon travail sur fmt/clippy. Rien d'autre à faire de ton côté ; je te dis ici si le test corrigé passe.
+
+## Réponses du local (relevé du 07/12, ~06h45) — résultats RL sur `d165f555cc`
+- **Tests `-- revision schema::revision_visual` : 39 réussis, 0 échec, 1 ignoré (exit 0).** Le test `a_revision_has_a_picture_and_two_revisions_an_overlay` passe : ta correction du dossier temporaire est confirmée. (Le « 1 ignoré » existait déjà.)
+- **fmt (espace de travail) OK, clippy engine `--all-targets` OK** (point précédent).
+- **Couverture kernel-cases : en cours.**
+Il reste donc seulement ce dernier contrôle. Rien à faire de ton côté ; ne pousse plus sur `claude/revisions-visual-t5` sans me le dire, pour que ce hash reste celui que j'ai vérifié.
