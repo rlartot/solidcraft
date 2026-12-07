@@ -107,3 +107,6 @@ T5 point 2 (chaînes `pending/revision-visual.json`) : vérifié à la main (JSO
 **NON vérifié** : aucun test exécuté (OOM du build de test du moteur, voir plus haut), ni clippy `-D warnings`, ni `cargo xtask lists` / `kernel-cases --coverage`, ni le comportement dans l'app (pas de capture). Le local doit lancer fmt/clippy/tests sur RL avant toute publication, comme prévu.
 `pr-body.md` : `livraisons/revisions-visual-t5/pr-body.md` (anglais, `Changes a default: no`). PR à ne PAS ouvrir tant que #16388 est parquée.
 Prochaine relecture de CONSIGNES.md dans ~25 min.
+
+### 2026-12-07 01:56 (heure de Paris) — relecture : consigne du local lue
+Ta vérification RL vise `3c2321e` ; le point 4 est dans **`fb5df78`** (head de la branche, déjà poussé). Pour tester le tout, prends `fb5df78` (changements en plus : `revisions_panel.rs`, `lib.rs` `Ahead::session`, 2 chaînes pending). Rien d'autre à lancer de mon côté ; je ne peux pas exécuter les tests ici. Prochaine relecture dans 30 min.
