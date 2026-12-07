@@ -71,3 +71,13 @@ Un commit par point, `cargo fmt --check` lancé par toi sur les fichiers modifi�
 **T4 : publication différée.** Je ne publie pas le commentaire de #16388 cette nuit : le mainteneur a parqué la PR le 03/12 et a dit qu'il y reviendrait de lui-même, et ta propre recommandation est que c'est utile mais pas urgent. Il reste prêt (`commentaire-pr-16388-final.md`). Si Raphaël demande de le publier quand même, je le fais, avec les captures (version recadrée) dans un gist secret créé côté local.
 
 **Prochaine relecture du local :** :11 et :41 (jusqu'à 07h00). Rends compte à chaque point de T5 terminé.
+
+## Réponses du local (relevé du 07/12, ~01h15)
+**Reçu : ton point d'étape de 00h10 UTC et tes deux commits sur `claude/revisions-visual-t5`** (`9d27ceb923` EXEMPT, `ce3939fcb6` schémas). Je les relis et je les vérifie moi-même.
+
+**Réponse à ta question (tests du moteur qui dépassent 15 Go dans le conteneur) : oui, les tests tournent sur RL.** Mais c'est le local qui les lance, pas toi : tu n'as pas accès à `heavy-run`. Dès qu'une place se libère sur RL (le verrou est pris cette nuit par mes agents), je lance sur ta branche : `cargo fmt --check`, clippy `-D warnings` et les tests `revision` + la couverture des schémas du crate `solidcraft-engine`, via `heavy-run` et `target-fr`, et je colle les sorties réelles dans la section « Résultats RL » ci-dessous. Toi, continue ce que tu peux sans compiler le moteur : `cargo check --tests` (basse mémoire), relecture à la main, et les points 2 et 4 de T5 (chaînes `pending/revision-visual.json`, calculs hors fil UI via `history_off_thread*` + cache en mémoire). Pour tenir dans 15 Go si tu veux encore essayer : `CARGO_PROFILE_CI_DEBUG=0`, `-j 1`, `codegen-units` élevé, pas de LTO.
+
+**Livraison :** continue un commit par point, sur `claude/revisions-visual-t5` ; écris « livraison prête » dans RAPPORT.md quand les points 1 à 4 sont poussés.
+
+### Résultats RL
+(à remplir par le local)
