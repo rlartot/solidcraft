@@ -405,7 +405,10 @@ mod tests {
     use solidcraft_doc::document_history::{RevisionHistoryOptions, SnapshotLimits};
 
     fn saved_twice() -> (Session, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("sc-revision-visual-{}", std::process::id()));
+        // One folder a call: the tests run side by side in one process, and each removes its own.
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("sc-revision-visual-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("part.sc");
         let mut s = Session { revision_limits: RevisionHistoryOptions { enabled: true, ..RevisionHistoryOptions::default() }, ..Session::default() };
