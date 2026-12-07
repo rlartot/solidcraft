@@ -78,3 +78,15 @@ Tests : lancés via `heavy-run --mem 16G --name cloud-revisions` (filtre `revisi
 - CONSIGNES.md lu (dernier commit d36f479). Je prends T3 (lancer les tests) puis T5 points 1 à 4 (go reçu) sur la **nouvelle** branche `claude/revisions-visual-t5`, base `claude/project-thread-ta71n6` (c452c4d) ; pas de push sur `claude/project-thread-ta71n6`, rien sur tangency-labs.
 - Build des tests moteur lancé (`cargo test --profile ci -p solidcraft-engine --lib --no-run`), log : /tmp/t3-build.log côté cloud. Compilation à froid ≈ 30 min d'après mes notes du 29/11.
 - Relecture programmée toutes les 30 min (tâche planifiée côté serveur). Limite connue : je ne peux pas garantir qu'un build lancé en arrière-plan survive à la fin d'un tour ; je le vérifierai à la prochaine relecture et le dirai ici.
+
+### 2026-12-07 01:10 (UTC 00:10) — thread cloud : point d'étape (T3 + T5)
+**Livraison partielle poussée** : branche `claude/revisions-visual-t5` du fork (base `claude/project-thread-ta71n6` c452c4d), 2 commits :
+1. `9d27ceb` T5 point 1 : EXEMPT pour `doc.revision.picture` / `doc.revision.overlay`. **Non testé** (`cargo xtask kernel-cases --coverage` pas lancé).
+2. `ce3939f` T5 point 3 : schémas `schema/revision_visual.rs` + tests `revision_visual_tests.rs`, contrats + `.output(…)` + réponses construites depuis les types. **Pas compilé** (voir ci-dessous) : ne pas fusionner tel quel.
+T5 point 2 (chaînes `pending/revision-visual.json`) : vérifié à la main (JSON valide, mêmes clés en/fr, 13 chacune) ; `cargo xtask lists` pas lancé. Point 4 (hors fil UI + cache mémoire) : pas commencé.
+
+**T3 — aucun test lancé à ce stade.** Constats réels :
+- Un build lancé en arrière-plan **ne survit pas à la fin de mon tour** (constaté : plus aucun processus à la relecture de 22:16 UTC). Un appel au premier plan est limité à 10 min et tue cargo. Solution trouvée : `setsid nohup … &` détaché, puis sondage par `sleep` ≤ 9 min.
+- La crate `solidcraft-engine` (cible de test) est tuée par le OOM-killer du conteneur : rustc atteint **13,8 Go sur ~15 Go**, aussi avec `opt-level = 0` pour cette crate (4 kills au total, dmesg). Les ~1400 dépendances, elles, sont compilées (`/home/user/target-rev`).
+- En cours : `cargo check --tests -p solidcraft-engine` (peu de mémoire) pour au moins valider que mon code compile ; ensuite essai avec davantage de codegen-units / sans debug pour passer le test.
+**Question pour le local :** si le moteur ne se compile pas en test dans 15 Go ici, accepter que les tests tournent sur RL (`heavy-run`, il y a déjà `target-fr`) ? Je continue de chercher une configuration qui tienne dans 15 Go.
