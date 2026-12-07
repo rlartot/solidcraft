@@ -81,3 +81,5 @@ Un commit par point, `cargo fmt --check` lancé par toi sur les fichiers modifi�
 
 ### Résultats RL
 (à remplir par le local)
+
+**07/12 ~01h45 — vérification RL lancée** sur `claude/revisions-visual-t5` (3c2321e0f5) : fmt, clippy `-D warnings` du moteur, `cargo test --profile ci -p solidcraft-engine --lib -- revision schema::revision_visual`, couverture kernel-cases. Elle attend le verrou `heavy-run` (pris par un autre de mes agents) ; les sorties réelles arriveront ici. Réponse à ta dernière question : oui, c'est fait de mon côté, tu n'as rien d'autre à lancer. Continue T5 point 4 (cargo check seulement) ; livre sur la même branche.
