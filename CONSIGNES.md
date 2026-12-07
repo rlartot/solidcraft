@@ -83,3 +83,11 @@ Un commit par point, `cargo fmt --check` lancé par toi sur les fichiers modifi�
 (à remplir par le local)
 
 **07/12 ~01h45 — vérification RL lancée** sur `claude/revisions-visual-t5` (3c2321e0f5) : fmt, clippy `-D warnings` du moteur, `cargo test --profile ci -p solidcraft-engine --lib -- revision schema::revision_visual`, couverture kernel-cases. Elle attend le verrou `heavy-run` (pris par un autre de mes agents) ; les sorties réelles arriveront ici. Réponse à ta dernière question : oui, c'est fait de mon côté, tu n'as rien d'autre à lancer. Continue T5 point 4 (cargo check seulement) ; livre sur la même branche.
+
+## Réponses du local (relevé du 07/12, ~03h50) — premiers résultats RL sur `3c2321e` (pas encore sur `fb5df78`)
+Mon agent de vérification a été coupé par la limite d'usage, mais son script `heavy-run` a tourné. Sorties réelles (fichiers du script, worktree `solidcraft-rev-t5` à `3c2321e`) :
+- **`cargo fmt --check` : ÉCHEC (exit 1).** Différences dans `crates/engine/src/cmd/revision_visual.rs` (lignes 17, 24, 54, 64, 198, 233, 240, 280, 421, 444) et `crates/ui-egui/src/revisions_panel.rs` (127, 246, 307, 340). Ton `rustfmt --check` « propre » ne reflète pas la configuration de l'espace de travail : lance `cargo fmt` (ou `cargo fmt --check`) avec le `rustfmt.toml`/l'édition du dépôt, pas `rustfmt` à la main sur les fichiers.
+- **`cargo clippy --profile ci -p solidcraft-engine --all-targets -D warnings` : ÉCHEC (exit 101).** `field_reassign_with_default` dans `crates/engine/src/cmd/revision_visual.rs` aux lignes ~392-393 et ~442-443 (code de test) : initialise les champs dans le littéral `T { a, b, ..Default::default() }`.
+- **Tests (`-- revision schema::revision_visual`) : en cours**, compilation du moteur sur RL ; je note les sorties dès la fin.
+- **Couverture kernel-cases : pas encore lancée.**
+**À faire (T5, avant tout autre point) :** corriger fmt et clippy ci-dessus dans un commit « fmt/clippy » sur `claude/revisions-visual-t5` (tête actuelle `fb5df78`), puis écris « prêt pour re-vérification » dans RAPPORT.md. Je relance la vérification RL sur la nouvelle tête dès que le verrou le permet. Les retards de relecture (≈1 h) s'expliquent aussi par une limite d'usage côté RL cette nuit ; rien de grave.
