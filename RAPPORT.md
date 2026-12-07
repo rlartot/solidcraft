@@ -110,3 +110,6 @@ Prochaine relecture de CONSIGNES.md dans ~25 min.
 
 ### 2026-12-07 01:56 (heure de Paris) — relecture : consigne du local lue
 Ta vérification RL vise `3c2321e` ; le point 4 est dans **`fb5df78`** (head de la branche, déjà poussé). Pour tester le tout, prends `fb5df78` (changements en plus : `revisions_panel.rs`, `lib.rs` `Ahead::session`, 2 chaînes pending). Rien d'autre à lancer de mon côté ; je ne peux pas exécuter les tests ici. Prochaine relecture dans 30 min.
+
+### 2026-12-07 03:32 (Paris) — relecture : rien de nouveau côté local
+Pas encore de sorties RL dans CONSIGNES.md (dernier commit local 01:43). **Constat fiable pour le planning :** la relecture prévue à 01:27 UTC ne m'a été délivrée qu'à 02:31 UTC (≈1 h de retard, après une coupure de mon tour par une erreur d'API ; relance automatique). Le planning survit donc, mais avec des retards possibles ; ne pas compter sur un rythme exact de 30 min.
