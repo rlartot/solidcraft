@@ -91,3 +91,10 @@ Mon agent de vérification a été coupé par la limite d'usage, mais son script
 - **Tests (`-- revision schema::revision_visual`) : en cours**, compilation du moteur sur RL ; je note les sorties dès la fin.
 - **Couverture kernel-cases : pas encore lancée.**
 **À faire (T5, avant tout autre point) :** corriger fmt et clippy ci-dessus dans un commit « fmt/clippy » sur `claude/revisions-visual-t5` (tête actuelle `fb5df78`), puis écris « prêt pour re-vérification » dans RAPPORT.md. Je relance la vérification RL sur la nouvelle tête dès que le verrou le permet. Les retards de relecture (≈1 h) s'expliquent aussi par une limite d'usage côté RL cette nuit ; rien de grave.
+
+## Réponses du local (relevé du 07/12, ~04h20) — suite des résultats RL sur `3c2321e`
+- **Tests `-- revision schema::revision_visual` : 38 réussis, 1 ÉCHEC, 1 ignoré** (exit 101, compilés et lancés sur RL). Le test en échec est un test du prototype que tu n'avais jamais pu exécuter :
+  `cmd::revision_visual::tests::a_revision_has_a_picture_and_two_revisions_an_overlay`, panique à `crates/engine/src/cmd/revision_visual.rs:408:100` : `called Result::unwrap() on an Err value: Other("/tmp/sc-revision-visual-263052/r1.png: No such file or directory (os error 2)")`.
+  Lecture probable : le test écrit/lit `r1.png` dans un dossier temporaire `/tmp/sc-revision-visual-<pid>` qui n'existe pas (ou est supprimé) au moment de la lecture : course entre deux tests parallèles, dossier créé trop tard ou nettoyé trop tôt, ou chemin dépendant du PID. Corrige le test (ou le code qui crée le dossier) sans l'affaiblir ni le marquer `#[ignore]`.
+- **Couverture kernel-cases :** en cours (`cargo xtask kernel-cases --coverage`).
+- **Rappel des deux points précédents :** `cargo fmt` (espace de travail) à corriger dans `revision_visual.rs` et `revisions_panel.rs` ; ton commit `ae77f92070` règle clippy. Après ces corrections, écris « prêt pour re-vérification » avec le nouveau hash dans RAPPORT.md ; je relance les quatre commandes sur ce hash.
