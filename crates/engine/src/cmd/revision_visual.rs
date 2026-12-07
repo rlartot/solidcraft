@@ -17,13 +17,14 @@ use serde_json::Value;
 use solidcraft_doc::Document;
 use solidcraft_doc::document_history::DocumentHistory;
 use solidcraft_geom::Mesh;
-use solidcraft_kernel::{BoolOp, Body, MeshTolerance};
+use solidcraft_kernel::{Body, BoolOp, MeshTolerance};
 use solidcraft_viewport::{Rgb, Scene, SceneLine, SceneMesh};
 
 use super::CommandSpec;
 use crate::params::bad;
 use crate::schema::revision_visual::{
-    BodyStatus, CurrentModel, RevisionBodyChange, RevisionOverlayParams, RevisionOverlayResult, RevisionPictureParams, RevisionPictureResult, RevisionRef,
+    BodyStatus, CurrentModel, RevisionBodyChange, RevisionOverlayParams, RevisionOverlayResult, RevisionPictureParams, RevisionPictureResult,
+    RevisionRef,
 };
 use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
@@ -54,9 +55,9 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&PICTURE_CONTRACT)
         .output(output_schema_for::<RevisionPictureResult>)
         .params(
-        "revision: a revision from doc.revisions, or \"current\"; path: a .png file to write → revision, path, width, height, bodies. \
+            "revision: a revision from doc.revisions, or \"current\"; path: a .png file to write → revision, path, width, height, bodies. \
          The revision's stored model is evaluated on its own; the open design is not changed",
-    ),
+        ),
     CommandSpec::new(OVERLAY, "Compare Revisions", crate::checked!("doc.revision.overlay", overlay))
         .noundo()
         .doc_only()
@@ -64,10 +65,10 @@ pub static COMMANDS: &[CommandSpec] = &[
         .contract(&OVERLAY_CONTRACT)
         .output(output_schema_for::<RevisionOverlayResult>)
         .params(
-        "from: a revision from doc.revisions; to?: another revision or \"current\" (default \"current\"); path?: a .png file to write the \
+            "from: a revision from doc.revisions; to?: another revision or \"current\" (default \"current\"); path?: a .png file to write the \
          overlay to (grey: in both, green: added in `to`, red see-through: removed since `from`) → from, to, added_mm3, removed_mm3, \
          bodies: [{name, status: same|changed|added|removed, added_mm3, removed_mm3, volume_from_mm3, volume_to_mm3}], warnings, path",
-    ),
+        ),
 ];
 
 /// Which model a parameter names.
@@ -198,7 +199,13 @@ fn draw(scene: &mut Scene, triangles: &mut usize, body: &Body, color: Rgb, opaci
     }
     for (i, points) in mesh.edges.iter().enumerate() {
         if mesh.shaded_edge_visible(i) {
-            scene.lines.push(SceneLine { points: points.clone(), color: edge, alpha: if opacity < 1.0 { 0.7 } else { 1.0 }, width: 2.0, on_top: false });
+            scene.lines.push(SceneLine {
+                points: points.clone(),
+                color: edge,
+                alpha: if opacity < 1.0 { 0.7 } else { 1.0 },
+                width: 2.0,
+                on_top: false,
+            });
         }
     }
     let mut m = SceneMesh::solid(Arc::new(mesh), color);
@@ -233,14 +240,28 @@ pub fn overlay_sessions(from: &Session, to: &Session) -> Result<Overlay> {
                 if let Err(e) = draw(&mut scene, &mut triangles, &n.body, ADDED, 1.0, edge) {
                     note(e);
                 }
-                bodies.push(BodyChange { name, status: "added", added_mm3: v.unwrap_or(0.0), removed_mm3: 0.0, volume_from_mm3: None, volume_to_mm3: v });
+                bodies.push(BodyChange {
+                    name,
+                    status: "added",
+                    added_mm3: v.unwrap_or(0.0),
+                    removed_mm3: 0.0,
+                    volume_from_mm3: None,
+                    volume_to_mm3: v,
+                });
             }
             (Some(o), None) => {
                 let v = volume(&o.body);
                 if let Err(e) = draw(&mut scene, &mut triangles, &o.body, REMOVED, REMOVED_OPACITY, REMOVED) {
                     note(e);
                 }
-                bodies.push(BodyChange { name, status: "removed", added_mm3: 0.0, removed_mm3: v.unwrap_or(0.0), volume_from_mm3: v, volume_to_mm3: None });
+                bodies.push(BodyChange {
+                    name,
+                    status: "removed",
+                    added_mm3: 0.0,
+                    removed_mm3: v.unwrap_or(0.0),
+                    volume_from_mm3: v,
+                    volume_to_mm3: None,
+                });
             }
             (Some(o), Some(n)) => {
                 let (vo, vn) = (volume(&o.body), volume(&n.body));
@@ -280,11 +301,9 @@ pub fn overlay_sessions(from: &Session, to: &Session) -> Result<Overlay> {
                 let changed = va > 1e-3 || vr > 1e-3;
                 let mut err = None;
                 if changed {
-                    for (piece, color, opacity, line) in [
-                        (&common, crate::view::colors::BODY, 1.0, edge),
-                        (&added, ADDED, 1.0, edge),
-                        (&removed, REMOVED, REMOVED_OPACITY, REMOVED),
-                    ] {
+                    for (piece, color, opacity, line) in
+                        [(&common, crate::view::colors::BODY, 1.0, edge), (&added, ADDED, 1.0, edge), (&removed, REMOVED, REMOVED_OPACITY, REMOVED)]
+                    {
                         if let Some(piece) = piece
                             && let Err(e) = draw(&mut scene, &mut triangles, piece, color, opacity, line)
                         {
@@ -421,7 +440,9 @@ mod tests {
     #[test]
     fn hostile_revisions_are_refused() {
         let (mut s, dir) = saved_twice();
-        for p in [json!({}), json!({"from": -1}), json!({"from": "x"}), json!({"from": 99}), json!({"from": "current"}), json!({"from": 1, "path": 3})] {
+        for p in
+            [json!({}), json!({"from": -1}), json!({"from": "x"}), json!({"from": 99}), json!({"from": "current"}), json!({"from": 1, "path": 3})]
+        {
             assert!(s.execute(OVERLAY, &p).is_err(), "{p}");
         }
         for p in [json!({"revision": 1}), json!({"revision": 999, "path": "/tmp/x.png"}), json!({"revision": 1, "path": "a.txt"})] {
@@ -444,12 +465,32 @@ mod tests {
         let run = |s: &mut Session, id: &str, p: Value| s.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"));
         run(&mut s, "solid.box", json!({"length": 80, "width": 40, "height": 10, "name": "Plate", "body_name": "Support"}));
         run(&mut s, "file.save", json!({"path": path.to_str().unwrap()}));
-        run(&mut s, "solid.cylinder", json!({"radius": 9, "height": 22, "base": [20, 20, 10], "operation": "join", "targets": ["Support"], "name": "Boss"}));
-        run(&mut s, "solid.box", json!({"length": 30, "width": 12, "height": 6, "corner": [45, 14, 4], "operation": "cut", "targets": ["Support"], "name": "Slot"}));
+        run(
+            &mut s,
+            "solid.cylinder",
+            json!({"radius": 9, "height": 22, "base": [20, 20, 10], "operation": "join", "targets": ["Support"], "name": "Boss"}),
+        );
+        run(
+            &mut s,
+            "solid.box",
+            json!({"length": 30, "width": 12, "height": 6, "corner": [45, 14, 4], "operation": "cut", "targets": ["Support"], "name": "Slot"}),
+        );
         run(&mut s, "file.save", json!({}));
-        run(&mut s, "solid.box", json!({"length": 14, "width": 40, "height": 10, "corner": [66, 0, 0], "operation": "cut", "targets": ["Support"], "name": "Trim"}));
-        run(&mut s, "solid.cylinder", json!({"radius": 4.5, "height": 40, "base": [20, 20, -5], "operation": "cut", "targets": ["Support"], "name": "Bore"}));
-        run(&mut s, "solid.box", json!({"length": 10, "width": 40, "height": 30, "corner": [-10, 0, 0], "operation": "join", "targets": ["Support"], "name": "Wall"}));
+        run(
+            &mut s,
+            "solid.box",
+            json!({"length": 14, "width": 40, "height": 10, "corner": [66, 0, 0], "operation": "cut", "targets": ["Support"], "name": "Trim"}),
+        );
+        run(
+            &mut s,
+            "solid.cylinder",
+            json!({"radius": 4.5, "height": 40, "base": [20, 20, -5], "operation": "cut", "targets": ["Support"], "name": "Bore"}),
+        );
+        run(
+            &mut s,
+            "solid.box",
+            json!({"length": 10, "width": 40, "height": 30, "corner": [-10, 0, 0], "operation": "join", "targets": ["Support"], "name": "Wall"}),
+        );
         run(&mut s, "file.save", json!({}));
         let revs: Vec<u64> = s.document_history.entries.iter().filter(|e| e.snapshot.is_some()).map(|e| e.revision).collect();
         for r in &revs {

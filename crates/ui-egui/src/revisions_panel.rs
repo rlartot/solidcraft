@@ -22,9 +22,12 @@ use solidcraft_ui_text as i18n;
 pub struct RevisionsPanel {
     selected: Option<u64>,
     error: Option<String>,
-    /// Each revision's picture, drawn once (PROTOTYPE: on the window thread, one per frame).
-    /// `None`: nothing to draw, or no stored model.
+    /// Each revision's picture, drawn once and kept in memory while the window is open (not in the
+    /// design file). `None`: nothing to draw, or no stored model.
     pictures: HashMap<u64, Option<Arc<crate::ui_kit::PreviewTextures>>>,
+    /// The picture being drawn beside the window thread: its revision and where it will arrive.
+    /// One at a time, so a long history does not start a thread each.
+    picture_job: Option<(u64, PictureJob)>,
     /// The selected revision laid over the working model, while Compare is on.
     compare: Option<Compared>,
 }
@@ -32,6 +35,8 @@ pub struct RevisionsPanel {
 /// One revision laid over the working model: its picture, what changed, and the pieces the
 /// viewport lays over the model.
 pub(crate) struct Compared {
+    /// The comparison computing beside the window thread; `None` once it has arrived.
+    job: Option<CompareJob>,
     from: u64,
     /// The working model it was compared with (its document's address): a later edit compares again.
     doc: usize,
@@ -43,6 +48,31 @@ pub(crate) struct Compared {
     error: Option<String>,
     ghost: Arc<Vec<GhostMesh>>,
     show_3d: bool,
+}
+
+type PictureJob = std::sync::mpsc::Receiver<Option<solidcraft_engine::thumbnail::Picture>>;
+type CompareJob = std::sync::mpsc::Receiver<Result<(revision_visual::Overlay, Option<solidcraft_engine::thumbnail::Picture>), String>>;
+
+/// Run `work` on a thread of its own and return where its result arrives. The web build has no
+/// threads: it runs `work` at once.
+fn beside<T: Send + 'static>(name: &str, work: impl FnOnce() -> T + Send + 'static) -> std::sync::mpsc::Receiver<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let job = move || {
+        let _ = tx.send(work());
+    };
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = name;
+        // No thread to compute on: the receiver then reports a closed channel, which the
+        // caller draws as a picture that could not be made.
+        let _ = std::thread::Builder::new().name(name.into()).spawn(job);
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = name;
+        job();
+    }
+    rx
 }
 
 /// One added (green) or removed (red) piece, drawn see-through over the model.
@@ -84,7 +114,7 @@ enum SnapshotState {
 /// Open the window. A second open leaves the current selection in place.
 pub fn open(app: &mut SolveApp) {
     if app.revisions.is_none() {
-        app.revisions = Some(RevisionsPanel { selected: None, error: None, pictures: HashMap::new(), compare: None });
+        app.revisions = Some(RevisionsPanel { selected: None, error: None, pictures: HashMap::new(), picture_job: None, compare: None });
     }
 }
 
@@ -105,13 +135,42 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         state.selected = None;
     }
 
-    // One missing picture a frame, so the window opens at once and fills in.
-    if let Some(row) = rows.iter().rev().find(|row| row.has_snapshot && !state.pictures.contains_key(&row.revision)) {
-        let picture = revision_visual::revision_picture(&app.session, Which::Revision(row.revision))
-            .ok()
-            .map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_{}", row.revision), crate::home::preview_image(&p))));
-        state.pictures.insert(row.revision, picture);
-        ctx.request_repaint();
+    // A picture arrived: make its texture here, on the window thread.
+    if let Some((revision, job)) = state.picture_job.take() {
+        match job.try_recv() {
+            Ok(picture) => {
+                let textures = picture
+                    .map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_{revision}"), crate::home::preview_image(&p))));
+                state.pictures.insert(revision, textures);
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => state.picture_job = Some((revision, job)),
+            // The thread ended without an answer: nothing to draw for this revision.
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                state.pictures.insert(revision, None);
+            }
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    // One missing picture at a time, computed beside the window so it opens at once and fills in.
+    if state.picture_job.is_none()
+        && let Some(row) = rows.iter().rev().find(|row| row.has_snapshot && !state.pictures.contains_key(&row.revision))
+    {
+        let ahead = app.session.ahead();
+        let revision = row.revision;
+        state.picture_job =
+            Some((revision, beside("revision picture", move || revision_visual::revision_picture(ahead.session(), Which::Revision(revision)).ok())));
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
+    }
+    // The comparison arrived: make its textures and pieces here.
+    if let Some(compare) = &mut state.compare
+        && let Some(job) = compare.job.take()
+    {
+        match job.try_recv() {
+            Ok(result) => finish_compare(compare, ctx, result),
+            Err(std::sync::mpsc::TryRecvError::Empty) => compare.job = Some(job),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => compare.error = Some(i18n::tr("ui.revisions.compare_failed").to_string()),
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
     let doc = Arc::as_ptr(&app.session.doc) as usize;
     if let Some(compare) = &state.compare
@@ -119,7 +178,7 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
         && app.session.revision_view.is_none()
     {
         let (from, show_3d) = (compare.from, compare.show_3d);
-        state.compare = Some(compared(app, ctx, from, show_3d));
+        state.compare = Some(compared(app, from, show_3d));
     }
 
     let mut action: Option<&'static str> = None;
@@ -127,63 +186,64 @@ pub fn show(app: &mut SolveApp, ctx: &egui::Context) {
     let title = app.tr("ui.revisions.title");
     // One and a half cards, the kit window default. Another command closes this window, so it
     // is not on screen beside a command dialog.
-    let closed = crate::ui_kit::Window::new(egui::Id::unique("sc_revisions"), "restore", title).cards(2.0).show_body(ctx, |ui| {
-        draw_header(ui, save_count, format_version, &rows, readonly, limits);
-        ui.add_space(4.0);
-        if rows.is_empty() {
-            ui.label(i18n::tr("ui.revisions.empty"));
-        } else {
-            egui::ScrollArea::vertical().max_height(420.0).auto_shrink([false, true]).show(ui, |ui| {
-                draw_rows(ui, &mut state, &rows, limits.max_versions);
-            });
-        }
-        if let Some(compare) = &mut state.compare {
-            ui.separator();
-            draw_compare(ui, compare);
-        }
-        if let Some(error) = &state.error {
+    let closed =
+        crate::ui_kit::Window::new(egui::Id::unique("sc_revisions"), "restore", title).cards(2.0).show_body(ctx, |ui| {
+            draw_header(ui, save_count, format_version, &rows, readonly, limits);
             ui.add_space(4.0);
-            ui.label(egui::RichText::new(error).color(Tokens::get().error));
-        }
-        ui.separator();
-        let can_restore = rows.iter().any(|row| state.selected == Some(row.revision) && row.has_snapshot);
-        let restore_tip = if state.selected.is_none() {
-            i18n::tr("ui.revisions.select_first")
-        } else if can_restore {
-            i18n::tr("ui.revisions.restore_tip")
-        } else {
-            i18n::tr("ui.revisions.no_model")
-        };
-        let readonly_tip = if can_restore { i18n::tr("ui.revisions.readonly_tip") } else { restore_tip };
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let restore = crate::ui_kit::button(ui, i18n::tr("ui.revisions.restore"), crate::ui_kit::Button::Enabled(can_restore))
-                    .backing_on_hover_text(restore_tip);
-                crate::scenario::publish_handle("revisions:restore", restore.rect.center());
-                if restore.clicked() {
-                    action = Some("working");
-                }
-                let readonly = crate::ui_kit::button(ui, i18n::tr("ui.revisions.open_readonly"), crate::ui_kit::Button::Enabled(can_restore))
-                    .backing_on_hover_text(readonly_tip);
-                crate::scenario::publish_handle("revisions:readonly", readonly.rect.center());
-                if readonly.clicked() {
-                    action = Some("readonly");
-                }
-                let comparing = state.compare.as_ref().is_some_and(|c| Some(c.from) == state.selected);
-                let label = if comparing { i18n::tr("ui.revisions.compare_off") } else { i18n::tr("ui.revisions.compare") };
-                let compare = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Enabled(can_restore))
-                    .backing_on_hover_text(if can_restore { i18n::tr("ui.revisions.compare_tip") } else { restore_tip });
-                crate::scenario::publish_handle("revisions:compare", compare.rect.center());
-                if compare.clicked() {
-                    compare_clicked = true;
-                }
+            if rows.is_empty() {
+                ui.label(i18n::tr("ui.revisions.empty"));
+            } else {
+                egui::ScrollArea::vertical().max_height(420.0).auto_shrink([false, true]).show(ui, |ui| {
+                    draw_rows(ui, &mut state, &rows, limits.max_versions);
+                });
+            }
+            if let Some(compare) = &mut state.compare {
+                ui.separator();
+                draw_compare(ui, compare);
+            }
+            if let Some(error) = &state.error {
+                ui.add_space(4.0);
+                ui.label(egui::RichText::new(error).color(Tokens::get().error));
+            }
+            ui.separator();
+            let can_restore = rows.iter().any(|row| state.selected == Some(row.revision) && row.has_snapshot);
+            let restore_tip = if state.selected.is_none() {
+                i18n::tr("ui.revisions.select_first")
+            } else if can_restore {
+                i18n::tr("ui.revisions.restore_tip")
+            } else {
+                i18n::tr("ui.revisions.no_model")
+            };
+            let readonly_tip = if can_restore { i18n::tr("ui.revisions.readonly_tip") } else { restore_tip };
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let restore = crate::ui_kit::button(ui, i18n::tr("ui.revisions.restore"), crate::ui_kit::Button::Enabled(can_restore))
+                        .backing_on_hover_text(restore_tip);
+                    crate::scenario::publish_handle("revisions:restore", restore.rect.center());
+                    if restore.clicked() {
+                        action = Some("working");
+                    }
+                    let readonly = crate::ui_kit::button(ui, i18n::tr("ui.revisions.open_readonly"), crate::ui_kit::Button::Enabled(can_restore))
+                        .backing_on_hover_text(readonly_tip);
+                    crate::scenario::publish_handle("revisions:readonly", readonly.rect.center());
+                    if readonly.clicked() {
+                        action = Some("readonly");
+                    }
+                    let comparing = state.compare.as_ref().is_some_and(|c| Some(c.from) == state.selected);
+                    let label = if comparing { i18n::tr("ui.revisions.compare_off") } else { i18n::tr("ui.revisions.compare") };
+                    let compare = crate::ui_kit::button(ui, label, crate::ui_kit::Button::Enabled(can_restore))
+                        .backing_on_hover_text(if can_restore { i18n::tr("ui.revisions.compare_tip") } else { restore_tip });
+                    crate::scenario::publish_handle("revisions:compare", compare.rect.center());
+                    if compare.clicked() {
+                        compare_clicked = true;
+                    }
+                });
             });
         });
-    });
 
     if compare_clicked && let Some(revision) = state.selected {
         let comparing = state.compare.as_ref().is_some_and(|c| c.from == revision);
-        state.compare = (!comparing).then(|| compared(app, ctx, revision, true));
+        state.compare = (!comparing).then(|| compared(app, revision, true));
     }
     if let Some(mode) = action
         && let Some(revision) = state.selected
@@ -246,7 +306,14 @@ fn draw_rows(ui: &mut egui::Ui, state: &mut RevisionsPanel, rows: &[Row], max_ve
                 ui.add_space(6.0);
                 let (thumb, _) = ui.allocate_exact_size(THUMB_SIZE, egui::Sense::hover());
                 let art = state.pictures.get(&row.revision).and_then(|p| p.as_ref()).map(|p| p.art());
-                crate::ui_kit::file_preview(ui, ui.scope_id().with(("revision-thumb", row.revision)), thumb, art, false, if row.has_snapshot { 1.0 } else { 0.4 });
+                crate::ui_kit::file_preview(
+                    ui,
+                    ui.scope_id().with(("revision-thumb", row.revision)),
+                    thumb,
+                    art,
+                    false,
+                    if row.has_snapshot { 1.0 } else { 0.4 },
+                );
                 ui.add_space(8.0);
                 ui.vertical(|ui| {
                     let label = i18n::format("ui.revisions.row", &[("revision", &revision)]);
@@ -290,10 +357,15 @@ fn draw_rows(ui: &mut egui::Ui, state: &mut RevisionsPanel, rows: &[Row], max_ve
     }
 }
 
-/// Lay revision `from` over the working model.
-fn compared(app: &SolveApp, ctx: &egui::Context, from: u64, show_3d: bool) -> Compared {
+/// Start laying revision `from` over the working model, beside the window thread.
+fn compared(app: &SolveApp, from: u64, show_3d: bool) -> Compared {
     let doc = Arc::as_ptr(&app.session.doc) as usize;
-    let mut out = Compared {
+    let ahead = app.session.ahead();
+    let job = beside("revision compare", move || {
+        revision_visual::overlay_of(ahead.session(), Which::Revision(from), Which::Current).map_err(|e| e.to_string())
+    });
+    Compared {
+        job: Some(job),
         from,
         doc,
         picture: None,
@@ -304,10 +376,20 @@ fn compared(app: &SolveApp, ctx: &egui::Context, from: u64, show_3d: bool) -> Co
         error: None,
         ghost: Arc::new(Vec::new()),
         show_3d,
-    };
-    match revision_visual::overlay_of(&app.session, Which::Revision(from), Which::Current) {
+    }
+}
+
+/// Take the comparison's result into `out`: textures and viewport pieces, made on the window thread.
+fn finish_compare(
+    out: &mut Compared,
+    ctx: &egui::Context,
+    result: Result<(revision_visual::Overlay, Option<solidcraft_engine::thumbnail::Picture>), String>,
+) {
+    let from = out.from;
+    match result {
         Ok((overlay, picture)) => {
-            out.picture = picture.map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_compare_{from}"), crate::home::preview_image(&p))));
+            out.picture = picture
+                .map(|p| Arc::new(crate::ui_kit::PreviewTextures::load(ctx, &format!("sc_revision_compare_{from}"), crate::home::preview_image(&p))));
             out.added = overlay.bodies.iter().map(|b| b.added_mm3).sum();
             out.removed = overlay.bodies.iter().map(|b| b.removed_mm3).sum();
             out.changes = overlay.bodies.iter().filter(|b| b.status != "same").map(|b| (b.name.clone(), b.status)).collect();
@@ -326,9 +408,8 @@ fn compared(app: &SolveApp, ctx: &egui::Context, from: u64, show_3d: bool) -> Co
                 .collect();
             out.ghost = Arc::new(ghost);
         }
-        Err(e) => out.error = Some(e.to_string()),
+        Err(e) => out.error = Some(e),
     }
-    out
 }
 
 fn draw_compare(ui: &mut egui::Ui, compare: &mut Compared) {
@@ -339,8 +420,19 @@ fn draw_compare(ui: &mut egui::Ui, compare: &mut Compared) {
         ui.label(egui::RichText::new(error).color(t.error));
         return;
     }
+    if compare.job.is_some() {
+        ui.label(egui::RichText::new(i18n::tr("ui.revisions.compare_computing")).small().color(t.text_dim));
+        return;
+    }
     let (rect, _) = ui.allocate_exact_size(COMPARE_SIZE, egui::Sense::hover());
-    crate::ui_kit::file_preview(ui, ui.scope_id().with(("revision-compare", compare.from)), rect, compare.picture.as_ref().map(|p| p.art()), false, 1.0);
+    crate::ui_kit::file_preview(
+        ui,
+        ui.scope_id().with(("revision-compare", compare.from)),
+        rect,
+        compare.picture.as_ref().map(|p| p.art()),
+        false,
+        1.0,
+    );
     let swatch = |ui: &mut egui::Ui, color: egui::Color32, text: String| {
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());

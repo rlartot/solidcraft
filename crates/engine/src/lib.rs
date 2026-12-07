@@ -656,6 +656,11 @@ pub(crate) struct SketchEntry {
 pub struct Ahead(Session);
 
 impl Ahead {
+    /// The copy, for work that only reads it (a revision's picture, two revisions compared).
+    pub fn session(&self) -> &Session {
+        &self.0
+    }
+
     /// What the evaluation computes, kept for the run that follows here whatever the evaluation
     /// cache drops meanwhile: hand it to [`solidcraft_doc::Model::keep`] for that run.
     pub fn kept(&self) -> Arc<solidcraft_doc::KeptResults> {
