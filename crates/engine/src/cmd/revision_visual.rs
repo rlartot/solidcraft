@@ -22,6 +22,10 @@ use solidcraft_viewport::{Rgb, Scene, SceneLine, SceneMesh};
 
 use super::CommandSpec;
 use crate::params::bad;
+use crate::schema::revision_visual::{
+    BodyStatus, CurrentModel, RevisionBodyChange, RevisionOverlayParams, RevisionOverlayResult, RevisionPictureParams, RevisionPictureResult, RevisionRef,
+};
+use crate::schema::{TypedContract, output_schema_for};
 use crate::{EngineError, Result, Session};
 
 const PICTURE: &str = "doc.revision.picture";
@@ -39,12 +43,27 @@ pub const REMOVED: Rgb = Rgb(0xe0, 0x31, 0x31);
 /// See-through, so the kept material inside a removed region still shows.
 const REMOVED_OPACITY: f32 = 0.38;
 
+const PICTURE_CONTRACT: TypedContract<RevisionPictureParams> = TypedContract::new();
+const OVERLAY_CONTRACT: TypedContract<RevisionOverlayParams> = TypedContract::new();
+
 pub static COMMANDS: &[CommandSpec] = &[
-    CommandSpec::new(PICTURE, "Revision Picture", picture).noundo().doc_only().icon("restore").params(
+    CommandSpec::new(PICTURE, "Revision Picture", crate::checked!("doc.revision.picture", picture))
+        .noundo()
+        .doc_only()
+        .icon("restore")
+        .contract(&PICTURE_CONTRACT)
+        .output(output_schema_for::<RevisionPictureResult>)
+        .params(
         "revision: a revision from doc.revisions, or \"current\"; path: a .png file to write → revision, path, width, height, bodies. \
          The revision's stored model is evaluated on its own; the open design is not changed",
     ),
-    CommandSpec::new(OVERLAY, "Compare Revisions", overlay).noundo().doc_only().icon("compare").params(
+    CommandSpec::new(OVERLAY, "Compare Revisions", crate::checked!("doc.revision.overlay", overlay))
+        .noundo()
+        .doc_only()
+        .icon("compare")
+        .contract(&OVERLAY_CONTRACT)
+        .output(output_schema_for::<RevisionOverlayResult>)
+        .params(
         "from: a revision from doc.revisions; to?: another revision or \"current\" (default \"current\"); path?: a .png file to write the \
          overlay to (grey: in both, green: added in `to`, red see-through: removed since `from`) → from, to, added_mm3, removed_mm3, \
          bodies: [{name, status: same|changed|added|removed, added_mm3, removed_mm3, volume_from_mm3, volume_to_mm3}], warnings, path",
@@ -59,10 +78,10 @@ pub enum Which {
 }
 
 impl Which {
-    fn label(self) -> Value {
+    fn label(self) -> RevisionRef {
         match self {
-            Which::Current => json!("current"),
-            Which::Revision(r) => json!(r),
+            Which::Current => RevisionRef::Current(CurrentModel::Current),
+            Which::Revision(r) => RevisionRef::Revision(r),
         }
     }
 }
@@ -137,7 +156,8 @@ fn picture(s: &mut Session, p: &Value) -> Result<Value> {
         Which::Revision(r) => revision_session(s, PICTURE, r)?.world_state()?.bodies.len(),
     };
     let [width, height] = crate::thumbnail::SIZE;
-    Ok(json!({"revision": which.label(), "path": path, "width": width, "height": height, "bodies": bodies}))
+    let reply = RevisionPictureResult { revision: which.label(), path, width, height, bodies, param_warnings: Vec::new() };
+    serde_json::to_value(reply).map_err(|e| bad(PICTURE, e.to_string()))
 }
 
 /// One body's place in the comparison.
@@ -319,29 +339,44 @@ fn overlay(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let path = png_path(OVERLAY, p, false)?;
     let (overlay, picture) = overlay_of(s, from, to)?;
-    let mut out = json!({
-        "from": from.label(),
-        "to": to.label(),
-        "added_mm3": round3(overlay.bodies.iter().map(|b| b.added_mm3).sum()),
-        "removed_mm3": round3(overlay.bodies.iter().map(|b| b.removed_mm3).sum()),
-        "bodies": overlay.bodies.iter().map(|b| json!({
-            "name": b.name,
-            "status": b.status,
-            "added_mm3": round3(b.added_mm3),
-            "removed_mm3": round3(b.removed_mm3),
-            "volume_from_mm3": b.volume_from_mm3.map(round3),
-            "volume_to_mm3": b.volume_to_mm3.map(round3),
-        })).collect::<Vec<_>>(),
-        "warnings": overlay.warnings,
-    });
-    if let Some(path) = path {
-        let png = picture
-            .and_then(|p| crate::thumbnail::encode(&p))
-            .ok_or_else(|| bad(OVERLAY, "the overlay has nothing to draw, or is too large to draw"))?;
-        write_png(&path, &png)?;
-        out["path"] = json!(path);
-    }
-    Ok(out)
+    let written = match path {
+        Some(path) => {
+            let png = picture
+                .and_then(|p| crate::thumbnail::encode(&p))
+                .ok_or_else(|| bad(OVERLAY, "the overlay has nothing to draw, or is too large to draw"))?;
+            write_png(&path, &png)?;
+            Some(path)
+        }
+        None => None,
+    };
+    let status = |s: &str| match s {
+        "added" => BodyStatus::Added,
+        "removed" => BodyStatus::Removed,
+        "changed" => BodyStatus::Changed,
+        _ => BodyStatus::Same,
+    };
+    let reply = RevisionOverlayResult {
+        from: from.label(),
+        to: to.label(),
+        added_mm3: round3(overlay.bodies.iter().map(|b| b.added_mm3).sum()),
+        removed_mm3: round3(overlay.bodies.iter().map(|b| b.removed_mm3).sum()),
+        bodies: overlay
+            .bodies
+            .iter()
+            .map(|b| RevisionBodyChange {
+                name: b.name.clone(),
+                status: status(b.status),
+                added_mm3: round3(b.added_mm3),
+                removed_mm3: round3(b.removed_mm3),
+                volume_from_mm3: b.volume_from_mm3.map(round3),
+                volume_to_mm3: b.volume_to_mm3.map(round3),
+            })
+            .collect(),
+        warnings: overlay.warnings,
+        path: written,
+        param_warnings: Vec::new(),
+    };
+    serde_json::to_value(reply).map_err(|e| bad(OVERLAY, e.to_string()))
 }
 
 #[cfg(test)]
