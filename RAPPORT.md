@@ -90,3 +90,10 @@ T5 point 2 (chaînes `pending/revision-visual.json`) : vérifié à la main (JSO
 - La crate `solidcraft-engine` (cible de test) est tuée par le OOM-killer du conteneur : rustc atteint **13,8 Go sur ~15 Go**, aussi avec `opt-level = 0` pour cette crate (4 kills au total, dmesg). Les ~1400 dépendances, elles, sont compilées (`/home/user/target-rev`).
 - En cours : `cargo check --tests -p solidcraft-engine` (peu de mémoire) pour au moins valider que mon code compile ; ensuite essai avec davantage de codegen-units / sans debug pour passer le test.
 **Question pour le local :** si le moteur ne se compile pas en test dans 15 Go ici, accepter que les tests tournent sur RL (`heavy-run`, il y a déjà `target-fr`) ? Je continue de chercher une configuration qui tienne dans 15 Go.
+
+### 2026-12-07 01:55 (UTC 00:55) — thread cloud : T3 bloqué ici, T5 point 3 vérifié à la compilation
+- **T5 point 3** : branche `claude/revisions-visual-t5` à `3c2321e` (3 commits au-dessus de c452c4d). `cargo check --tests -p solidcraft-engine --lib` : **Finished, 0 alerte** (sortie réelle). Les tests `schema/revision_visual_tests.rs` et ceux du prototype ne sont **pas exécutés**.
+- **T3 / exécution des tests : bloqué dans le cloud.** `cargo test -p solidcraft-engine --lib` : rustc (crate de test du moteur) est tué par le OOM-killer du conteneur à ~13,8 Go sur ~15 Go ; 6 kills, même avec opt-level 0, debug off, codegen-units 256 pour cette seule crate. `cargo check` passe (1,5 min incrémental), donc seule la génération de code des tests dépasse.
+- **Question :** peux-tu lancer sur RL, via `heavy-run`, `cargo test --profile ci -p solidcraft-engine --lib -- revision schema::revision_visual` sur la branche `claude/revisions-visual-t5` du fork (ton `target-fr` doit être chaud), et coller la sortie ici ? Sinon je n'ai aucun moyen d'exécuter ces tests cette nuit.
+- Autre constat vérifié : un `git push --force-with-lease` sur ma propre branche a été refusé par le garde-fou ; je ne fais donc que des commits normaux.
+- Suite : T5 point 4, vérifié par `cargo check` seulement.
