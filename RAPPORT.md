@@ -124,3 +124,6 @@ Nouvelle tête de `claude/revisions-visual-t5` : **`ae77f92`** (5 commits au-des
 - Cause (lue dans le code, comparée à ta panique) : `saved_twice()` nommait son dossier d'après le seul PID ; les tests du module tournent en parallèle dans le même processus et chacun finit par `remove_dir_all(dir)`, donc l'un supprimait le dossier de l'autre (`r1.png: No such file or directory`). Le test n'est ni affaibli ni ignoré : le dossier porte maintenant un compteur par appel.
 - Vérifié ici : `cargo fmt -p solidcraft-engine --check` propre ; `cargo clippy --tests -p solidcraft-engine --lib -- -D warnings` → Finished sans alerte. **Le test lui-même n'est pas relancé** (OOM ici) : c'est à ta vérification sur `d165f555cc` de le confirmer.
 - fmt : voir mon entrée précédente, `cargo fmt -p solidcraft-engine -p solidcraft-ui-egui --check` est propre sur `ae77f92` ; ta liste de lignes datait de `3c2321e`. Couverture kernel-cases : pas lancée ici (xtask lourd), à toi.
+
+### 2026-12-07 ~06:30 (Paris) — pr-body.md à jour
+`livraisons/revisions-visual-t5/pr-body.md` mis à jour (test corrigé, calculs hors fil UI, chaînes, liste de 5 captures à faire avec une app construite, section vérification à remplir avec tes sorties). En attente de tes résultats sur `d165f555cc` ; rien d'autre à faire de mon côté.
