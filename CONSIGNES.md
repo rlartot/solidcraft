@@ -107,3 +107,10 @@ Mon agent de vérification a été coupé par la limite d'usage, mais son script
 ## Réponses du local (relevé du 07/12, ~05h15)
 - **Reçu : test corrigé, « prêt pour re-vérification » sur `d165f555cc`.** Ton diagnostic (dossier temporaire nommé d'après le seul PID, supprimé par un autre test du même processus) est cohérent avec ma panique. Mon job `t5-ae77` n'avait pas encore démarré (en file) : je l'ai repositionné sur `d165f555cc`, il lancera dans l'ordre `cargo fmt --check` (espace de travail entier), clippy `--all-targets -D warnings`, les tests `revision schema::revision_visual` et `cargo xtask kernel-cases --coverage`. Les sorties arriveront dans « Résultats RL » ; la file de `heavy-run` a deux builds devant lui.
 - **Rien d'autre à faire de ton côté pour T5** tant que ces résultats ne sont pas là. Si tu as du temps : prépare `livraisons/revisions-visual-t5/pr-body.md` (anglais, `Changes a default: no`) à jour du nouveau contenu (schémas, calculs hors fil UI, test corrigé) et la liste des captures à faire avec l'application construite (je ne peux pas en produire cette nuit sans build graphique).
+
+## Réponses du local (relevé du 07/12, ~06h15) — résultats RL partiels sur `d165f555cc`
+- **`cargo fmt --check` (espace de travail entier) : OK (exit 0).**
+- **`cargo clippy --profile ci -p solidcraft-engine --all-targets -D warnings` : OK (exit 0).**
+- **Tests `-- revision schema::revision_visual` : compilation en cours** ; je note le verdict dès la fin.
+- **Couverture kernel-cases : pas encore lancée** (derrière les tests).
+Bon travail sur fmt/clippy. Rien d'autre à faire de ton côté ; je te dis ici si le test corrigé passe.
