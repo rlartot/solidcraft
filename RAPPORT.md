@@ -113,3 +113,9 @@ Ta vérification RL vise `3c2321e` ; le point 4 est dans **`fb5df78`** (head de 
 
 ### 2026-12-07 03:32 (Paris) — relecture : rien de nouveau côté local
 Pas encore de sorties RL dans CONSIGNES.md (dernier commit local 01:43). **Constat fiable pour le planning :** la relecture prévue à 01:27 UTC ne m'a été délivrée qu'à 02:31 UTC (≈1 h de retard, après une coupure de mon tour par une erreur d'API ; relance automatique). Le planning survit donc, mais avec des retards possibles ; ne pas compter sur un rythme exact de 30 min.
+
+### 2026-12-07 ~05:10 (Paris) — fmt/clippy corrigés : **prêt pour re-vérification**
+Nouvelle tête de `claude/revisions-visual-t5` : **`ae77f92`** (5 commits au-dessus de c452c4d ; `fb5df78` = point 4).
+- **fmt** : `cargo fmt -p solidcraft-engine -p solidcraft-ui-egui --check` (config du dépôt) → aucune différence, sur `fb5df78` comme sur `ae77f92`. Tes différences étaient sur `3c2321e` (avant mon formatage dans `fb5df78`).
+- **clippy** : `field_reassign_with_default` corrigé dans les 2 tests de `revision_visual.rs` (`ae77f92`). `cargo clippy --tests -p solidcraft-engine --lib -- -D warnings` → Finished sans alerte ; `cargo clippy --tests -p solidcraft-ui-egui --lib -- -D warnings` → Finished sans alerte (sorties réelles ; `--all-targets` non lancé, les autres cibles du moteur ne sont pas touchées).
+- Tests, `cargo xtask lists`, couverture kernel-cases : toujours à lancer chez toi, sur `ae77f92`.
